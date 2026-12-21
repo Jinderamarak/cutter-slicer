@@ -34,12 +34,16 @@ The model is therefore **mirrored left to right** compared with the drawing. The
 
 | Parameter | Default | Allowed |
 |---|---|---|
-| Blade thickness | 0.8 mm | 0.4–3 mm |
+| Blade thickness | 1.2 mm | 0.6–3 mm |
 | Total height, including flange | 15 mm | 8–40 mm |
 | Flange width, from the inner face | 5 mm | 2–15 mm |
 | Flange height | 2 mm | 1–5 mm |
 
-Flange width must be greater than blade thickness. Defaults are starting values for modelling clay, to be tuned with test prints. Tougher materials are not a goal for v1. 0.8 mm suits two perimeters from a 0.4 mm nozzle.
+Flange width must be greater than blade thickness. Defaults are starting values for modelling clay, to be tuned with test prints. Tougher materials are not a goal for v1.
+
+The defaults must work with both 0.4 mm and 0.6 mm nozzles: 1.2 mm is about three lines from a 0.4 mm nozzle or two from a 0.6 mm one. A thinner blade cuts more cleanly, so this is the first value to tune.
+
+Defaults, allowed ranges and warning limits are constants in one place in the backend, and the frontend reads them from the API. Changing a default also applies to existing cutters, except where the user set that parameter. See [architecture.md](architecture.md#data-model).
 
 ## Construction
 
@@ -61,9 +65,9 @@ Flange width must be greater than blade thickness. Defaults are starting values 
 **Warnings, the user can continue**
 - A notch is so narrow that the blade walls on its two sides merge, losing the detail.
 - Part of the shape is narrower than 3 mm, so the material may get stuck or tear.
-- The cutter is smaller than 15 mm or larger than 200 mm on its longest side, which often means wrong calibration.
+- The cutter is smaller than 15 mm on its longest side, which often means wrong calibration.
 
-Bed size depends on the profile, so it is checked when [printing](printing.md#slicing).
+There is no upper size limit. Bed size depends on the profile, so it is checked when [slicing](printing.md#slicing). A cutter too big for today's printer can still be made and kept.
 
 ## Nested outlines
 

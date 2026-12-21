@@ -38,6 +38,7 @@ For one household on its own network, with one printer. Users can draw and use a
 - **OUT-3** Edit, close and delete outlines.
 - **OUT-4** Draw new outlines with the image as a background.
 - **OUT-5** Set the scale from two points and a real distance.
+- **OUT-6** Save drawings with their vector outlines; browse, rename, reopen and delete them.
 
 ### Cutters
 - **CUT-1** Generate a 3D model from a closed outline.
@@ -45,6 +46,7 @@ For one household on its own network, with one printer. Users can draw and use a
 - **CUT-3** Adjust the cutter's parameters and regenerate it.
 - **CUT-4** Save cutters to a library; browse, rename, reopen and delete them.
 - **CUT-5** Download the model as STL.
+- **CUT-6** Regenerate models from the saved vector outlines when parameters or defaults change.
 
 ### Printing
 - **PRT-1** Upload, name, replace and delete PrusaSlicer profiles.
@@ -56,6 +58,7 @@ For one household on its own network, with one printer. Users can draw and use a
 
 ## Not in v1
 
+- Drawing without an image
 - Imprint lines, stamps and tapered blades
 - Correcting the perspective of photos
 - Editing slicer settings in the app

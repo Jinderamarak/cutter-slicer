@@ -13,6 +13,7 @@ On upload, the app:
 - Checks that it is a complete config for a filament (FFF) printer, not a multi-preset config bundle.
 - Rejects a config with `post_process` scripts, since PrusaSlicer would run them on the server.
 - Removes print host addresses and API keys, which the app doesn't need.
+- Turns off `binary_gcode`, because the app reads estimates from text G-code and OctoPrint may not accept the binary format.
 - Slices a small test cutter, and shows PrusaSlicer's error if that fails.
 - Reads the bed shape for the size check.
 
@@ -30,7 +31,8 @@ The backend runs the PrusaSlicer command line as a subprocess, in outline:
 prusa-slicer --export-gcode --load profile.ini --output cutter.gcode cutter.stl
 ```
 
-- The cutter must fit the profile's bed, and is centred on it.
+- The cutter must fit the bed of the chosen profile, and is centred on it. If it doesn't fit, slicing fails with an error giving both sizes. The cutter stays in the library and can be sliced later with a profile for a bigger printer.
+- Slicing succeeded only if the exit code is 0 **and** a new, non-empty G-code file exists. PrusaSlicer can exit with 0 without writing anything; its output is then shown as the error. See the [test results](prusaslicer-docker.md#what-the-app-must-handle).
 - One slicing job runs at a time, with a 5 minute limit.
 - Arguments are passed as a list, never through a shell.
 - G-code is reused when the same model, profile revision and PrusaSlicer version have been sliced before.

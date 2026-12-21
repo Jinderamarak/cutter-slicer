@@ -26,19 +26,20 @@ flowchart LR
 | [printing.md](printing.md) | Profiles, slicing, OctoPrint, print states |
 | [architecture.md](architecture.md) | Stack, data model, API, deployment |
 | [prusaslicer-docker.md](prusaslicer-docker.md) | Test results: running PrusaSlicer in Docker |
-| [roadmap.md](roadmap.md) | Milestones, later ideas, open questions |
+| [roadmap.md](roadmap.md) | Milestones, things to verify, later ideas |
 
 ## Glossary
 
 | Term | Meaning |
 |---|---|
-| **Drawing** | An uploaded or scanned image, with its outlines and scale |
+| **Drawing** | A saved set of vector outlines with a scale, and the uploaded or scanned image they came from |
 | **Outline** | One vector path on a drawing, either detected or drawn by the user |
 | **Closed / open** | Whether an outline's ends meet. Only closed outlines can become cutters |
 | **Calibration** | Setting the drawing's scale in mm per pixel |
 | **Material** | The sheet being cut: rolled-out modelling clay |
-| **Cutter** | A library item: one closed outline, its parameters and its 3D model |
+| **Cutter** | A library item: one closed vector outline, its scale and its parameters. The 3D model is generated from these |
 | **Blade** | The thin wall that cuts the material |
 | **Flange** | The wide rim the user presses on |
 | **Profile** | A complete PrusaSlicer config: printer, filament and print settings |
-| **Print** | One attempt to slice and print a cutter with a profile |
+| **Slice** | The G-code made from one 3D model with one profile |
+| **Print** | One attempt to print a cutter with a profile, slicing it first if needed |

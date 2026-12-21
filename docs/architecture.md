@@ -33,16 +33,24 @@ Detection and slicing run in background jobs inside the backend, outside the req
 
 | Entity | Main fields |
 |---|---|
-| **Drawing** | id, image file, source (`upload` / `scan`), width and height in px, `mm_per_px` (empty until calibrated), calibration points and distance |
+| **Drawing** | id, name, image file (optional), source (`upload` / `scan`), width and height in px, `mm_per_px` (empty until calibrated), calibration points and distance, created, updated |
 | **Outline** | id, drawing, points in image px, closed, origin (`detected` / `drawn`), edited |
-| **Cutter** | id, name, drawing, outline snapshot in px, `mm_per_px` snapshot, parameters, STL file, thumbnail, created |
+| **Cutter** | id, name, drawing, outline snapshot in px, `mm_per_px` snapshot, parameter overrides, created, updated. Generated: STL file and hash, thumbnail, generation error |
 | **Profile** | id, name, default flag, current revision |
 | **Profile revision** | id, profile, config file, PrusaSlicer version, bed shape, created |
-| **Print** | id, cutter, STL hash, profile revision, state, G-code file, OctoPrint file name, progress, error, timestamps |
+| **Slice** | id, cutter, STL hash, profile revision, PrusaSlicer version, state (`slicing` / `done` / `failed`), G-code file, estimated time and filament, error, created |
+| **Print** | id, cutter, profile revision, slice, state, OctoPrint file name, progress, error, timestamps |
 
-- A cutter keeps its own copy of the outline and scale, so editing the drawing later doesn't change it.
+**The vector outlines are the source; 3D models are generated from them.** An STL can be rebuilt at any time and is never edited or treated as the original.
+
+- A cutter keeps its own copy of the vector outline and scale, so editing the drawing later doesn't change it.
+- A cutter stores only the parameters the user changed. All others follow the [defaults in code](cutter-geometry.md#parameters).
+- A model is regenerated when its cutter's parameters change. After a change to the defaults or the generator, outdated models are regenerated the next time they are needed. If that fails, the cutter stays in the library and shows the error.
+- Existing slices and prints keep the G-code they were made with. A regenerated model with a different STL hash is sliced again.
 - Reopening a cutter allows changing its parameters, or going back to its drawing to make a new cutter.
-- Deleting a cutter or profile hides it if prints refer to it. A drawing used by a cutter can't be deleted.
+- Deleting a cutter or profile hides it if prints refer to it. Otherwise its slices are deleted too.
+- A drawing used by a cutter that isn't deleted can't be deleted; the app lists those cutters. After deletion, any hidden cutters keep their own outline.
+- The image is optional in the data model, so that drawing on a blank canvas can be added later. In v1 every drawing has one.
 
 ## API outline
 
@@ -51,22 +59,26 @@ All under `/api`. FastAPI's generated OpenAPI schema is the detailed reference, 
 | Endpoint | Purpose |
 |---|---|
 | `GET /status` | Which integrations are configured and reachable; PrusaSlicer version |
+| `GET /drawings` | List saved drawings |
 | `POST /drawings` | Upload an image and start detection |
 | `POST /drawings/scan` | Scan and start detection |
-| `GET /drawings/{id}` | Drawing, outlines and detection status |
+| `GET, PATCH, DELETE /drawings/{id}` | Read with outlines and detection status, rename, delete |
+| `GET /drawings/{id}/image` | Background image for the editor |
 | `POST /drawings/{id}/detect` | Run detection again |
-| `PUT /drawings/{id}/outlines` | Save edited outlines |
+| `PUT /drawings/{id}/outlines` | Save the full set of edited outlines |
 | `PUT /drawings/{id}/calibration` | Set the scale |
-| `POST /cutters/preview` | Generate a model without saving it |
-| `GET, POST /cutters` | List and create |
-| `GET, PATCH, DELETE /cutters/{id}` | Read, rename or change parameters, delete |
-| `GET /cutters/{id}/model.stl` | Download the model |
+| `GET /cutters/defaults` | Default parameters and allowed ranges |
+| `POST /cutters/preview` | Generate a model without saving it, from a drawing's outline or an existing cutter |
+| `GET, POST /cutters` | List; create from an outline of a drawing |
+| `GET, PATCH, DELETE /cutters/{id}` | Read; rename, or change or reset parameters and regenerate the model; delete |
+| `GET /cutters/{id}/model.stl` | Download the model, regenerated first if outdated |
+| `GET /cutters/{id}/thumbnail` | Library picture |
 | `GET, POST /profiles` | List and upload |
 | `PUT, PATCH, DELETE /profiles/{id}` | Replace, rename or set as default, delete |
-| `POST /slices` | Slice without printing |
+| `POST /slices` | Slice a cutter with a profile, without printing |
 | `GET /slices/{id}` | Slicing status, estimates and errors |
 | `GET /slices/{id}/gcode` | Download the G-code |
-| `GET, POST /prints` | History; start a print |
+| `GET, POST /prints` | History; print a cutter with a profile, reusing a matching slice |
 | `GET /prints/{id}` | One print |
 | `POST /prints/{id}/cancel` | Cancel |
 | `GET /events` | Live updates as server-sent events (SSE) |

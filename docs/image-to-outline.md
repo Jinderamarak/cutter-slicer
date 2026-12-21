@@ -58,6 +58,8 @@ A closed outline that crosses itself is marked invalid at the crossing, and can'
 - Uploads have no scale until calibrated, even if the file contains a DPI value, because that value is often wrong.
 - A cutter can't be generated without a scale.
 
-The two points can mark anything: a ruler in the photo, or the edges of the drawing itself. The second option is how a user resizes a drawing to the size they want to cut.
+The two points can mark anything: a ruler in the photo, or two points on the drawing itself. The second option is how a user sets the size they want to cut: to make a circle 80 mm wide, mark its left and right edges and enter 80.
+
+The scale applies to the whole drawing, so all its outlines resize together. Cutters already made from it keep their size.
 
 A photo taken at an angle is distorted, and calibration can't fix that.
