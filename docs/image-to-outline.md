@@ -1,0 +1,63 @@
+# Image to outline
+
+## Input
+
+- **Upload:** JPEG or PNG, up to 25 MB. EXIF rotation is applied. The original file is kept.
+- **Scan:** one page from the configured scanner at 300 DPI. See [architecture.md](architecture.md#scanner).
+
+Best results come from a thin dark pen on plain white paper, scanned or photographed straight from above. The upload page should say so.
+
+## Detection
+
+Detection finds any drawn line and turns it into **one** path along the centre of the stroke. Users are expected to use a thin pen and correct mistakes in the editor, so there are no detection options in v1.
+
+1. Convert to greyscale and even out the lighting.
+2. Separate ink from paper with an adaptive threshold.
+3. Remove specks.
+4. Thin each stroke to a one-pixel centreline.
+5. Trace the centrelines into paths. Where lines cross or branch, split the path at the junction and drop very short spurs.
+6. Join path ends that are closer than the gap tolerance (starting value: 2% of the image diagonal).
+7. Simplify and lightly smooth the paths, keeping sharp corners.
+
+After joining, a path whose ends meet is **closed**. Every other path is **open**.
+
+A shape whose outline touches another line, such as a circle with a tail, must still yield the closed loop. The tail becomes a separate open outline.
+
+If nothing is found, the user still gets the editor with the image, and can draw by hand.
+
+Running detection again replaces detected outlines, but keeps those the user has drawn or edited.
+
+## Editor
+
+The image is the background, with outlines drawn on top.
+
+| Action | Behaviour |
+|---|---|
+| Pan and zoom | Mouse and touch |
+| Background | Show, hide or fade the image |
+| Select | One or more outlines |
+| Edit points | Move, add and delete points |
+| Close | Join the two ends of an open outline with a straight line |
+| Join | Connect the ends of two open outlines |
+| Draw | Freehand or point by point; finishing near the start closes the outline |
+| Delete | Remove selected outlines |
+| Undo / redo | For all edits in the current session |
+
+Closed and open outlines differ in colour **and** line style. An open outline can't be selected for generation, and the editor explains why and offers **Close**.
+
+A closed outline that crosses itself is marked invalid at the crossing, and can't be generated until it is fixed.
+
+## Calibration
+
+1. The user places two points on the image, zooming in for precision.
+2. They enter the real distance between them in mm.
+3. The app stores `mm_per_px = distance_mm / distance_px`, and shows the width and height of the selected outline in mm.
+
+- Points must be at least 20 px apart and the distance greater than zero.
+- Scans get a starting scale from the scan resolution. Calibration can override it.
+- Uploads have no scale until calibrated, even if the file contains a DPI value, because that value is often wrong.
+- A cutter can't be generated without a scale.
+
+The two points can mark anything: a ruler in the photo, or the edges of the drawing itself. The second option is how a user resizes a drawing to the size they want to cut.
+
+A photo taken at an angle is distorted, and calibration can't fix that.

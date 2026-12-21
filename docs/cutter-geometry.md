@@ -1,0 +1,70 @@
+# Cutter geometry
+
+One closed, valid outline plus a scale and parameters gives one watertight solid.
+
+## Shape
+
+```text
+      cross-section of one wall, as printed
+
+      inside │██│            ─┬─
+  (cut piece)│██│ blade       │
+             │██│             │ total height
+             │██│             │
+             │████████│ ─┬─   │
+             │████████│  │ flange height
+    ─────────┴────────┴──┴────┴─── print bed
+             ├──┤ blade thickness
+             ├────────┤ flange width
+             ▲
+             drawn line = inner face
+```
+
+- **The drawn line is the inner face of the blade**, so the cut piece has the size of the drawing. Blade and flange grow outward from it.
+- The centre stays open, so the material can be seen and the cut piece pushed out.
+- It prints with the flange on the bed and the blade pointing up, without supports.
+
+## Mirroring
+
+The cutter is turned over between printing and use. Without correction, an asymmetric piece would come out reversed.
+
+The model is therefore **mirrored left to right** compared with the drawing. The 3D preview opens in the position of use, blade down and seen from above, so it matches the drawing. The STL is saved in print position.
+
+## Parameters
+
+| Parameter | Default | Allowed |
+|---|---|---|
+| Blade thickness | 0.8 mm | 0.4–3 mm |
+| Total height, including flange | 15 mm | 8–40 mm |
+| Flange width, from the inner face | 5 mm | 2–15 mm |
+| Flange height | 2 mm | 1–5 mm |
+
+Flange width must be greater than blade thickness. Defaults are starting values for modelling clay, to be tuned with test prints. Tougher materials are not a goal for v1. 0.8 mm suits two perimeters from a 0.4 mm nozzle.
+
+## Construction
+
+1. Convert the outline from pixels to mm and flip the image's Y axis.
+2. Mirror it.
+3. Offset it outward by the blade thickness and subtract the original: the blade ring.
+4. Do the same with the flange width: the flange ring.
+5. Extrude both rings from the bed, to total height and flange height, and join them.
+6. Centre the model on the origin and place it on Z = 0.
+
+## Checks
+
+**Errors, no model is generated**
+- The outline is open or crosses itself.
+- The drawing has no scale.
+- A parameter is out of range.
+- The result isn't a single watertight solid.
+
+**Warnings, the user can continue**
+- A notch is so narrow that the blade walls on its two sides merge, losing the detail.
+- Part of the shape is narrower than 3 mm, so the material may get stuck or tear.
+- The cutter is smaller than 15 mm or larger than 200 mm on its longest side, which often means wrong calibration.
+
+Bed size depends on the profile, so it is checked when [printing](printing.md#slicing).
+
+## Nested outlines
+
+Each selected outline becomes a separate cutter, even when it lies inside another. A ring-shaped piece therefore needs two cutters in v1.

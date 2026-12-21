@@ -1,0 +1,88 @@
+# Printing
+
+## Profiles
+
+Profiles are tuned in desktop PrusaSlicer. The app only stores and uses them.
+
+1. In PrusaSlicer, select the printer, filament and print settings.
+2. Export with **File → Export → Export Config**.
+3. Upload the `.ini` file to the app and name it, for example "PLA 0.2 mm".
+
+On upload, the app:
+
+- Checks that it is a complete config for a filament (FFF) printer, not a multi-preset config bundle.
+- Rejects a config with `post_process` scripts, since PrusaSlicer would run them on the server.
+- Removes print host addresses and API keys, which the app doesn't need.
+- Slices a small test cutter, and shows PrusaSlicer's error if that fails.
+- Reads the bed shape for the size check.
+
+Replacing a profile creates a new revision, so past prints still show what they used. One profile can be the default.
+
+### Versions
+
+A profile from a newer desktop PrusaSlicer may not work the same on an older server version. The server's version is therefore pinned, and shown on the profiles page. The app warns when a config was exported by a different major or minor version.
+
+## Slicing
+
+The backend runs the PrusaSlicer command line as a subprocess, in outline:
+
+```text
+prusa-slicer --export-gcode --load profile.ini --output cutter.gcode cutter.stl
+```
+
+- The cutter must fit the profile's bed, and is centred on it.
+- One slicing job runs at a time, with a 5 minute limit.
+- Arguments are passed as a list, never through a shell.
+- G-code is reused when the same model, profile revision and PrusaSlicer version have been sliced before.
+- The estimated print time and filament use are read from the G-code and shown.
+
+## OctoPrint
+
+Configured on the server with a URL and an API key. The key is never sent to the browser.
+
+| Purpose | Call |
+|---|---|
+| Upload and start | `POST /api/files/local` with `print=true` |
+| Progress | `GET /api/job` |
+| Cancel | `POST /api/job` with the `cancel` command |
+
+If the upload response shows that printing didn't start (`effectivePrint` is false), the print fails with a clear message.
+
+### Starting
+
+The user must confirm that the bed is clear for every print. The app can't see the bed, and starting on top of an old print can damage the printer.
+
+The app checks that the printer is connected and idle before slicing, and again before uploading. There is no queue: if the printer is busy, the app says so. The sliced G-code stays available for the next attempt.
+
+## Print states
+
+```mermaid
+stateDiagram-v2
+    [*] --> slicing
+    slicing --> uploading
+    uploading --> printing
+    printing --> done
+    slicing --> failed
+    uploading --> failed
+    printing --> failed
+    slicing --> cancelled
+    uploading --> cancelled
+    printing --> cancelled
+```
+
+| State | Shown to the user |
+|---|---|
+| `slicing` | Activity indicator |
+| `uploading` | Activity indicator |
+| `printing` | Percentage, elapsed and remaining time; also "paused" if paused in OctoPrint |
+| `done` | Finished, with total time |
+| `failed` | Reason in plain words, with technical details to expand |
+| `cancelled` | Cancelled |
+
+## Progress
+
+While a print is active, the backend polls OctoPrint every 2 seconds and pushes changes to all open browsers. Browsers never contact OctoPrint.
+
+- **OctoPrint unreachable:** the print stays in `printing`, and progress shows as unknown with the time of the last update. It isn't marked as failed, because the printer is probably still working.
+- **Backend restart:** a print in `printing` resumes polling. One in `slicing` or `uploading` becomes `failed`, unless OctoPrint is already printing its file.
+- **Changed in OctoPrint:** each upload has a unique file name, so the app can tell its own job from others. If its job was cancelled there, the print becomes `cancelled`. If the outcome can't be determined, it becomes `failed` with the reason "outcome unknown".
