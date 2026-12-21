@@ -87,7 +87,9 @@ All under `/api`. FastAPI's generated OpenAPI schema is the detailed reference, 
 
 ## Scanner
 
-The rest of the app sees a scanner only as "return one page as an image, with its DPI". The first adapter uses **eSCL**, the driverless protocol of many network scanners, which works over plain HTTP. Other adapters, such as SANE, can be added without changing the rest.
+The rest of the app sees a scanner only as "return one page as an image, with its DPI". The v1 adapter uses **eSCL**, the driverless protocol of many network scanners, called directly over HTTPS. It has been tested from Docker with the target scanner: see [scanner.md](scanner.md) for the sequence and the cases to handle. Other adapters, such as SANE, can be added without changing the rest.
+
+The scanner does one job at a time and a page takes about 15 s, so a scan runs as a background job.
 
 With no scanner configured, the **Scan** button is hidden. If the configured scanner is unreachable, the user gets an error and can upload instead.
 
@@ -101,7 +103,7 @@ With no scanner configured, the **Scan** button is hidden. If the configured sca
 |---|---|---|
 | `OCTOPRINT_URL` | No | Enables printing |
 | `OCTOPRINT_API_KEY` | With the URL | OctoPrint access |
-| `SCANNER_URL` | No | Enables scanning |
+| `SCANNER_URL` | No | Enables scanning. Base address, such as `https://scanner.local`; self-signed certificates are accepted |
 | `DATA_DIR` | No | Defaults to `/data` |
 
 ## Security

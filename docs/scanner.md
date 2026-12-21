@@ -1,0 +1,52 @@
+# Network scanning: findings
+
+Tested on 2026-12-22 with the target flatbed scanner on the local network, from a plain Debian container in Docker Desktop on Windows.
+
+**It works with eSCL.** The scanner is reachable from Docker by IP address, and returns a full A4 page as a JPEG over plain HTTP requests. No vendor driver, SANE or network discovery is needed.
+
+**Decision for v1:** one adapter, eSCL, called directly from the backend.
+
+## What the scanner offers
+
+| Setting | Supported | v1 uses |
+|---|---|---|
+| Source | Flatbed (`Platen`) only, one page | `Platen` |
+| Resolution | 200, 300 and 600 DPI | 300 |
+| Colour | `RGB24`, `Grayscale8` | `RGB24` |
+| Format | JPEG, PDF, raw | JPEG |
+| Area | Up to 215.9 × 297 mm | A4 |
+
+Desktop scanning programs may offer other resolutions, such as 100 DPI. Over eSCL, the scanner refused 100 DPI with `409`.
+
+## Scan sequence
+
+1. `GET /eSCL/ScannerCapabilities`: check that the settings we want are supported.
+2. `GET /eSCL/ScannerStatus`: the state should be `Idle`.
+3. `POST /eSCL/ScanJobs` with an XML `ScanSettings` body. The answer is `201`, with the job's address in the `Location` header.
+4. `GET {job}/NextDocument`: the image.
+5. `DELETE {job}` if the scan is abandoned.
+
+An A4 page at 300 DPI took 14–16 s in colour and 10 s in greyscale. The image was 2480 × 3508 px, about 0.2 MB, and its JPEG header had the right DPI.
+
+## What the adapter must handle
+
+- **`503` means two things.** From `ScanJobs`, the scanner is busy. From `NextDocument`, the page isn't ready yet: retry every second, with an overall time limit of about 60 s.
+- **Fetch once.** After the image is delivered, asking again gives `503`, not `404`. Stop after the first image instead of asking for more pages.
+- **Always finish or cancel a job.** An abandoned job kept the scanner busy for about 30 s or more. `DELETE` freed it at once.
+- **HTTPS with a self-signed certificate.** Over HTTP, the capabilities request redirects to HTTPS, while status and scan jobs work on both. Use HTTPS throughout, and skip certificate checks for the scanner only.
+- **`Location` is an absolute URL.** Use only its path, with the configured host.
+- **Region units** are 1/300 inch whatever the resolution, so A4 is always 2480 × 3508.
+
+## Effect on detection
+
+The test scan had a dark line along one edge of the page and several small specks. Detection must ignore lines at the image border as well as remove specks.
+
+## SANE as an alternative
+
+SANE's generic `airscan` backend also scanned successfully from the container, with a fixed address and discovery turned off. It uses the same protocol here, so it would only add a system dependency. It stays an option for scanners without eSCL.
+
+## Not tested
+
+- 600 DPI, PDF and raw output
+- Accuracy of the scale, by scanning a ruler
+- Running on the Linux home server itself

@@ -26,6 +26,7 @@ flowchart LR
 | [printing.md](printing.md) | Profiles, slicing, OctoPrint, print states |
 | [architecture.md](architecture.md) | Stack, data model, API, deployment |
 | [prusaslicer-docker.md](prusaslicer-docker.md) | Test results: running PrusaSlicer in Docker |
+| [scanner.md](scanner.md) | Test results: scanning over the network from Docker |
 | [roadmap.md](roadmap.md) | Milestones, things to verify, later ideas |
 
 ## Glossary

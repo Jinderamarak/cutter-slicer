@@ -10,12 +10,12 @@ Each milestone is usable on its own.
 | 4 | **Printing** | A print can be started, followed and cancelled from the app, and survives a backend restart |
 | 5 | **Direct scanning** | Pressing Scan produces a drawing with the right scale |
 
-Milestone 1 includes the project skeleton and Docker setup. PrusaSlicer in Docker was the biggest technical unknown. It has been tried and works: see [prusaslicer-docker.md](prusaslicer-docker.md).
+Milestone 1 includes the project skeleton and Docker setup. PrusaSlicer in Docker was the biggest technical unknown. It has been tried and works: see [prusaslicer-docker.md](prusaslicer-docker.md). Scanning over eSCL from Docker has been tried too: see [scanner.md](scanner.md).
 
 ## Verify during implementation
 
 - **OctoPrint progress:** whether `completion` is 0–1 or 0–100. Check against the real server.
-- **Scanner:** whether it supports eSCL, and at which address.
+- **Scan scale:** scan a ruler and compare it with the scale from the DPI.
 - **Detection values:** gap tolerance and smoothing, tuned on real drawings.
 - **Blade thickness:** test prints with 0.4 mm and 0.6 mm nozzles, pressed into clay.
 

@@ -3,7 +3,7 @@
 ## Input
 
 - **Upload:** JPEG or PNG, up to 25 MB. EXIF rotation is applied. The original file is kept.
-- **Scan:** one page from the configured scanner at 300 DPI. See [architecture.md](architecture.md#scanner).
+- **Scan:** one A4 page from the configured scanner, in colour at 300 DPI. See [architecture.md](architecture.md#scanner).
 
 Best results come from a thin dark pen on plain white paper, scanned or photographed straight from above. The upload page should say so.
 
@@ -13,7 +13,7 @@ Detection finds any drawn line and turns it into **one** path along the centre o
 
 1. Convert to greyscale and even out the lighting.
 2. Separate ink from paper with an adaptive threshold.
-3. Remove specks.
+3. Remove specks, and dark lines along the image border left by scanners.
 4. Thin each stroke to a one-pixel centreline.
 5. Trace the centrelines into paths. Where lines cross or branch, split the path at the junction and drop very short spurs.
 6. Join path ends that are closer than the gap tolerance (starting value: 2% of the image diagonal).
