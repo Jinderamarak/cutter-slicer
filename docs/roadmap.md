@@ -10,12 +10,10 @@ Each milestone is usable on its own.
 | 4 | **Printing** | A print can be started, followed and cancelled from the app, and survives a backend restart |
 | 5 | **Direct scanning** | Pressing Scan produces a drawing with the right scale |
 
-Milestone 1 includes the project skeleton and Docker setup. PrusaSlicer in Docker is the biggest technical unknown, so try it early, before milestone 3.
+Milestone 1 includes the project skeleton and Docker setup. PrusaSlicer in Docker was the biggest technical unknown. It has been tried and works: see [prusaslicer-docker.md](prusaslicer-docker.md).
 
 ## Verify during implementation
 
-- **PrusaSlicer in Docker:** how to install a recent version that runs without a display. Upstream Linux builds are reportedly Flatpak-only, and the Debian package may be older than the desktop version.
-- **Model placement:** how the command line centres a model on the profile's bed.
 - **OctoPrint progress:** whether `completion` is 0–1 or 0–100. Check against the real server.
 - **Scanner:** whether it supports eSCL, and at which address.
 - **Detection values:** gap tolerance and smoothing, tuned on real drawings.

@@ -25,6 +25,7 @@ flowchart LR
 | [cutter-geometry.md](cutter-geometry.md) | How an outline becomes a 3D model |
 | [printing.md](printing.md) | Profiles, slicing, OctoPrint, print states |
 | [architecture.md](architecture.md) | Stack, data model, API, deployment |
+| [prusaslicer-docker.md](prusaslicer-docker.md) | Test results: running PrusaSlicer in Docker |
 | [roadmap.md](roadmap.md) | Milestones, later ideas, open questions |
 
 ## Glossary
