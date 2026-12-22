@@ -244,6 +244,11 @@ class Scan(BaseModel):
 
     id: str
     state: Literal["running", "done", "failed"]
+    # While running: until the scanner is free, or the scan itself
+    phase: Literal["waiting", "scanning"] | None = None
+    # While scanning. The expected time is an estimate, and the scan can take longer.
+    elapsed_seconds: float | None = None
+    expected_seconds: float | None = None
     # The result
     drawing_id: str | None = None
     # Why it failed, and the technical cause if there is one

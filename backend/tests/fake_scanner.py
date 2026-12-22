@@ -2,6 +2,7 @@
 
 import io
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from xml.etree import ElementTree
 
@@ -40,13 +41,21 @@ class FakeScanner:
     def __init__(self, tls=None):
         self.capabilities = CAPABILITIES
         self.state = "Idle"
+        self.states = []  # answered first, one each
+        self.job_state = None  # if the status lists the job
+        self.empty_jobs = 0  # how many jobs end at once, without a page
+        self.started = 0
         self.image = page()
         self.not_ready = 2  # how often the page isn't ready yet
         self.start_status = 201
+        self.refusals = 0  # how many jobs are refused first, although it's idle
         self.page_status = None  # instead of the page
+        self.page_statuses = []  # answered first, one each
         self.location = "https://other-name.invalid/eSCL/ScanJobs/7"
         self.settings = None  # of the last job, by name
         self.fetched = 0
+        self.asked_after = None  # seconds from the start of the job to the first request for a page
+        self.started_at = 0.0
         self.cancelled = []
         fake = self
 
@@ -82,16 +91,42 @@ class FakeScanner:
             case "GET", "/eSCL/ScannerCapabilities":
                 return 200, self.capabilities.encode()
             case "GET", "/eSCL/ScannerStatus":
-                text = f"<scan:ScannerStatus {NAMESPACES}><pwg:State>{self.state}</pwg:State>"
-                return 200, f"{text}</scan:ScannerStatus>".encode()
+                state = self.states.pop(0) if self.states else self.state
+                # The scanner also lists older jobs
+                jobs = [("6", "Completed")]
+                if self.job_state:
+                    jobs.append(("7", self.job_state))
+                listed = "".join(
+                    f"<scan:JobInfo><pwg:JobUri>/eSCL/ScanJobs/{job}</pwg:JobUri>"
+                    f"<pwg:ImagesCompleted>0</pwg:ImagesCompleted>"
+                    f"<pwg:JobState>{job_state}</pwg:JobState></scan:JobInfo>"
+                    for job, job_state in jobs
+                )
+                text = f"<scan:ScannerStatus {NAMESPACES}><pwg:State>{state}</pwg:State>"
+                return 200, f"{text}<scan:Jobs>{listed}</scan:Jobs></scan:ScannerStatus>".encode()
             case "POST", "/eSCL/ScanJobs":
                 root = ElementTree.fromstring(body)
                 self.settings = {e.tag.partition("}")[2]: e.text for e in root.iter()}
+                if self.refusals:
+                    self.refusals -= 1
+                    return 503, b""
+                self.started += 1
+                self.started_at, self.asked_after = time.monotonic(), None
+                if self.started <= self.empty_jobs:
+                    self.states, self.job_state = ["Processing"] * 3, "Completed"
+                elif self.empty_jobs:
+                    self.job_state = "Processing"
                 return self.start_status, b""
             case "GET", "/eSCL/ScanJobs/7/NextDocument":
+                if self.asked_after is None:
+                    self.asked_after = time.monotonic() - self.started_at
+                if self.started <= self.empty_jobs:
+                    return 404, b""
+                if self.page_statuses:
+                    return self.page_statuses.pop(0), b""
                 if self.page_status:
                     return self.page_status, b""
-                if self.not_ready or self.fetched:
+                if self.not_ready > 0 or self.fetched:
                     self.not_ready -= 1
                     return 503, b""
                 self.fetched += 1

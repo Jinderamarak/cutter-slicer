@@ -3,7 +3,7 @@ import { api, type DrawingSummary, errorMessage } from "./api";
 import { useServerEvents } from "./events";
 import { drawingHref } from "./links";
 import { Navigation } from "./Navigation";
-import { ScanButton, ScanProblem, useScanner } from "./Scanning";
+import { ScanButton, ScanProblem, ScanProgress, useScanner } from "./Scanning";
 
 export function DrawingsPage() {
   const [drawings, setDrawings] = useState<DrawingSummary[] | null>(null);
@@ -91,6 +91,7 @@ export function DrawingsPage() {
             {uploading ? "Uploading…" : "Upload image"}
           </button>
         </div>
+        <ScanProgress scanner={scanner} />
         <input
           ref={input}
           type="file"

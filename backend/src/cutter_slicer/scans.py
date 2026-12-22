@@ -2,12 +2,14 @@
 
 import logging
 import threading
+import time
 import uuid
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from typing import Protocol
 
 from .drawings import Conflict, Drawings
-from .escl import Page, ScannerError
+from .escl import Page, Phase, ScannerError
 from .events import EventHub
 from .images import ImageError
 from .schemas import Scan, ScannerStatus
@@ -15,10 +17,12 @@ from .schemas import Scan, ScannerStatus
 log = logging.getLogger(__name__)
 
 MM_PER_INCH = 25.4
+# Until a scan has shown how long it really takes
+EXPECTED_SECONDS = 15.0
 
 
 class Scanner(Protocol):
-    def scan(self) -> Page: ...
+    def scan(self, on_phase: Callable[[Phase], None]) -> Page: ...
 
     def stop(self) -> None: ...
 
@@ -31,6 +35,9 @@ class Scans:
         self.drawings = drawings
         self.events = events
         self.latest: Scan | None = None
+        # eSCL has no progress, so the last scan's duration serves as an estimate
+        self.expected = EXPECTED_SECONDS
+        self.scanning_since: float | None = None
         self.lock = threading.Lock()
         self.jobs = ThreadPoolExecutor(max_workers=1, thread_name_prefix="scan")
 
@@ -40,7 +47,14 @@ class Scans:
             self.scanner.stop()
 
     def status(self) -> ScannerStatus:
-        return ScannerStatus(configured=self.scanner is not None, scan=self.latest)
+        with self.lock:
+            scan = self.latest
+            if scan and scan.phase == "scanning":
+                elapsed = time.monotonic() - self.scanning_since
+                scan = scan.model_copy(
+                    update={"elapsed_seconds": elapsed, "expected_seconds": self.expected}
+                )
+        return ScannerStatus(configured=self.scanner is not None, scan=scan)
 
     def create(self) -> Scan:
         if self.scanner is None:
@@ -48,15 +62,16 @@ class Scans:
         with self.lock:
             if self.latest and self.latest.state == "running":
                 raise Conflict("A scan is already running.")
-            scan = Scan(id=str(uuid.uuid4()), state="running")
+            scan = Scan(id=str(uuid.uuid4()), state="running", phase="waiting")
             self.latest = scan
         self.events.publish("scan", id=scan.id)
-        self.jobs.submit(self._run, scan)
+        self.jobs.submit(self._run)
         return scan
 
-    def _run(self, scan: Scan) -> None:
+    def _run(self) -> None:
         try:
-            page = self.scanner.scan()
+            page = self.scanner.scan(self._entered)
+            self.expected = time.monotonic() - self.scanning_since
             drawing = self.drawings.create(
                 page.image,
                 "Scan",
@@ -74,5 +89,14 @@ class Scans:
         except Exception:
             log.exception("The scan failed")
             changes = {"state": "failed", "error": "The scan couldn't be saved."}
-        self.latest = scan.model_copy(update=changes)
-        self.events.publish("scan", id=scan.id)
+        self._update(phase=None, **changes)
+
+    def _entered(self, phase: Phase) -> None:
+        if phase == "scanning":
+            self.scanning_since = time.monotonic()
+        self._update(phase=phase)
+
+    def _update(self, **changes: object) -> None:
+        with self.lock:
+            self.latest = self.latest.model_copy(update=changes)
+        self.events.publish("scan", id=self.latest.id)

@@ -152,6 +152,10 @@ nav a[aria-current] {
   flex: none;
   align-items: center;
 }
+.upload .scan-progress {
+  flex: 1 0 100%;
+  max-width: none;
+}
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));

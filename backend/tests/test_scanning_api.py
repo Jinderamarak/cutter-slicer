@@ -25,6 +25,7 @@ def scanner():
 @pytest.fixture
 def settings(settings, scanner, monkeypatch):
     monkeypatch.setattr(escl, "RETRY_SECONDS", 0.02)
+    monkeypatch.setattr(escl, "FIRST_ASK_SECONDS", 0)
     return dataclasses.replace(settings, scanner_url=scanner.url)
 
 
@@ -112,7 +113,9 @@ def test_job_address_forms(client, scanner):
 # --- Problems ---
 
 
-def test_busy(client, scanner):
+def test_busy(client, scanner, monkeypatch):
+    monkeypatch.setattr(escl, "IDLE_SECONDS", 0.1)
+    monkeypatch.setattr(escl, "REFUSED_SECONDS", 0.1)
     scanner.state = "Processing"
     assert "Processing" in fails(client, "busy")["details"]
     assert scanner.settings is None
@@ -123,6 +126,34 @@ def test_busy(client, scanner):
     # It works again without a restart
     scanner.start_status = 201
     assert scan(client)["state"] == "done"
+
+
+def test_waits_until_the_scanner_is_free(client, scanner):
+    scanner.states = ["Processing"] * 3
+    assert scan(client)["state"] == "done"
+    assert scanner.states == []
+
+
+def test_idle_scanner_that_still_refuses_jobs(client, scanner):
+    scanner.refusals = 3
+    assert scan(client)["state"] == "done"
+    assert (scanner.refusals, scanner.started) == (0, 1)
+
+
+def test_stopping_while_waiting(settings, scanner):
+    scanner.state = "Processing"
+    with TestClient(create_app(settings)) as client:
+        client.post("/api/drawings/scan")
+        time.sleep(0.1)
+        latest = client.get("/api/scanner").json()["scan"]
+        assert (latest["phase"], latest["elapsed_seconds"]) == ("waiting", None)
+        scans = client.app.state.scans
+    for _ in range(100):
+        if scans.latest.state != "running":
+            break
+        time.sleep(0.02)
+    assert "stopped" in scans.latest.error
+    assert scanner.settings is None
 
 
 def test_scanner_stopped(client, scanner):
@@ -167,6 +198,66 @@ def test_failure_while_scanning_cancels_the_job(client, scanner, status, message
     scanner.page_status = status
     fails(client, message)
     assert len(scanner.cancelled) == 1
+
+
+@pytest.mark.parametrize(
+    ("state", "job_state"), [("Processing", "Processing"), ("Processing", None), ("Idle", None)]
+)
+def test_page_is_wrongly_reported_as_missing(client, scanner, caplog, state, job_state):
+    scanner.states, scanner.state, scanner.job_state = ["Idle"], state, job_state
+    scanner.page_statuses = [404, 503, 410]
+    assert scan(client)["state"] == "done"
+    assert len(client.get("/api/drawings").json()) == 1
+    assert (scanner.fetched, scanner.cancelled) == (1, [])
+    assert f"scanner: {state}, job: {job_state or 'not listed'}" in caplog.text
+
+
+def test_long_running_job_outlasts_many_missing_answers(client, scanner):
+    scanner.job_state, scanner.page_statuses = "Processing", [404] * 10
+    assert scan(client)["state"] == "done"
+
+
+def test_page_is_not_asked_for_right_away(client, scanner, monkeypatch):
+    monkeypatch.setattr(escl, "FIRST_ASK_SECONDS", 0.3)
+    assert scan(client)["state"] == "done"
+    assert scanner.asked_after >= 0.3
+
+
+def test_job_that_ends_without_a_page_is_started_again(client, scanner):
+    scanner.empty_jobs = 1
+    assert scan(client)["state"] == "done"
+    assert (scanner.started, scanner.cancelled) == (2, [])
+    assert len(client.get("/api/drawings").json()) == 1
+
+
+def test_only_one_new_attempt(client, scanner):
+    scanner.empty_jobs = 10
+    assert "job: Completed" in fails(client, "returned no page")["details"]
+    assert scanner.started == 2
+
+
+def test_cancelled_at_the_scanner(client, scanner):
+    scanner.job_state, scanner.page_statuses = "Canceled", [410] * 5
+    assert "job: Canceled" in fails(client, "cancelled")["details"]
+    assert len(scanner.page_statuses) == 4
+
+
+def test_progress(client, scanner):
+    scanner.not_ready = 10_000
+    started = client.post("/api/drawings/scan").json()
+    assert (started["phase"], started["expected_seconds"]) == ("waiting", None)
+    while scanner.not_ready == 10_000:
+        time.sleep(0.01)
+    first, second = (client.get("/api/scanner").json()["scan"] for _ in range(2))
+    assert (first["phase"], first["expected_seconds"]) == ("scanning", 15)
+    assert 0 <= first["elapsed_seconds"] < second["elapsed_seconds"] < 10
+
+    scanner.not_ready = 0
+    while (done := client.get("/api/scanner").json()["scan"])["state"] == "running":
+        time.sleep(0.01)
+    assert (done["state"], done["phase"], done["elapsed_seconds"]) == ("done", None, None)
+    # The next scan is expected to take as long as this one
+    assert 0 < client.app.state.scans.expected < 10
 
 
 def test_page_never_ready(client, scanner, monkeypatch):

@@ -5,7 +5,9 @@ import logging
 import ssl
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Literal
 from urllib.parse import urlsplit
 from xml.etree import ElementTree
 
@@ -20,7 +22,18 @@ WIDTH, HEIGHT = 2480, 3508
 REGION_DPI = 300
 TIMEOUT = httpx2.Timeout(10, connect=5)
 PAGE_SECONDS = 60
+# Asking for the page right after the start can end the job without one. See docs/scanner.md.
+FIRST_ASK_SECONDS = 2.0
+# The scanner is busy for a few seconds after each page, and longer after some failed jobs
+IDLE_SECONDS = 60
+# For a moment after it says that it's idle, it still refuses new jobs
+REFUSED_SECONDS = 10
 RETRY_SECONDS = 1.0
+# How often to ask again for a page that the scanner knows nothing about
+MISSING_RETRIES = 3
+
+# Waiting until the scanner is free, or scanning
+Phase = Literal["waiting", "scanning"]
 
 SETTINGS = """<?xml version="1.0" encoding="UTF-8"?>
 <scan:ScanSettings xmlns:scan="http://schemas.hp.com/imaging/escl/2011/05/03" \
@@ -47,11 +60,29 @@ class ScannerError(Exception):
         self.details = details
 
 
+class _EndedWithoutPage(ScannerError):
+    """The scanner calls the job completed, but it never scanned anything."""
+
+
 @dataclass(frozen=True)
 class Page:
     image: bytes
     # None if it can't be trusted
     dpi: float | None
+
+
+@dataclass(frozen=True)
+class _Status:
+    scanner: str
+    # Of our job. Empty if the scanner doesn't list it.
+    job: str = ""
+    reasons: str = ""
+    # How many pages it has scanned, if the scanner says so
+    images: int | None = None
+
+    def __str__(self) -> str:
+        reasons = f" ({self.reasons})" if self.reasons else ""
+        return f"scanner: {self.scanner or 'unknown'}, job: {self.job or 'not listed'}{reasons}"
 
 
 @dataclass(frozen=True)
@@ -73,26 +104,17 @@ class EsclScanner:
         self._job: str | None = None
         self._stopped = threading.Event()
 
-    def scan(self) -> Page:
+    def scan(self, on_phase: Callable[[Phase], None] = lambda phase: None) -> Page:
         """Takes about 15 seconds. One call at a time."""
+        on_phase("waiting")
         region = self._supported_region()
-        state = _text(self._xml("/eSCL/ScannerStatus"), "State")
-        if state in ("Stopped", "Down"):
-            raise ScannerError(
-                "The scanner reports a problem. Check the scanner itself.", f"State: {state}"
-            )
-        if state != "Idle":
-            raise ScannerError(
-                "The scanner is busy. Try again in a moment.", f"State: {state or 'unknown'}"
-            )
-        self._job = self._start(region)
         try:
-            image = self._fetch(self._job)
-        except BaseException:
-            self._cancel_job()
-            raise
-        # The job ends with its only page, so there is nothing left to cancel
-        self._job = None
+            image = self._scan_once(region, on_phase)
+        except _EndedWithoutPage:
+            # FIRST_ASK_SECONDS should prevent this. Another job works, once the scanner is free.
+            log.info("Starting the scan once more")
+            on_phase("waiting")
+            image = self._scan_once(region, on_phase)
         return Page(image, _dpi(image, region))
 
     def stop(self) -> None:
@@ -128,18 +150,75 @@ class EsclScanner:
             height=min(HEIGHT, _number(flatbed, "MaxHeight") or HEIGHT),
         )
 
+    def _scan_once(self, region: _Region, on_phase: Callable[[Phase], None]) -> bytes:
+        self._wait_until_idle()
+        self._job = self._start(region)
+        on_phase("scanning")
+        try:
+            image = self._fetch(self._job)
+        except _EndedWithoutPage:
+            self._job = None
+            raise
+        except BaseException:
+            self._cancel_job()
+            raise
+        # The job ends with its only page, so there is nothing left to cancel
+        self._job = None
+        return image
+
+    def _wait_until_idle(self) -> None:
+        started = time.monotonic()
+        deadline = started + IDLE_SECONDS
+        waited = False
+        while not self._stopped.is_set():
+            state = self._status().scanner
+            if state == "Idle":
+                if waited:
+                    log.info("The scanner was free after %.1f s", time.monotonic() - started)
+                return
+            if state in ("Stopped", "Down"):
+                raise ScannerError(
+                    "The scanner reports a problem. Check the scanner itself.", f"State: {state}"
+                )
+            if state != "Processing" or time.monotonic() >= deadline:
+                raise ScannerError(
+                    "The scanner is busy. Try again in a moment.", f"State: {state or 'unknown'}"
+                )
+            waited = True
+            self._stopped.wait(RETRY_SECONDS)
+        raise ScannerError("The scan was stopped.")
+
+    def _status(self, job: str | None = None) -> _Status:
+        status = self._xml("/eSCL/ScannerStatus")
+        scanner = _text(status, "State")
+        for info in status.iterfind(".//{*}JobInfo"):
+            if job and urlsplit(_text(info, "JobUri")).path.rstrip("/") == job:
+                reasons = ", ".join(sorted(_texts(info, "JobStateReason")))
+                return _Status(
+                    scanner, _text(info, "JobState"), reasons, _number(info, "ImagesCompleted")
+                )
+        return _Status(scanner)
+
     def _start(self, region: _Region) -> str:
         body = SETTINGS.format(
             version=region.version, width=region.width, height=region.height, dpi=DPI
         )
-        response = self._request(
-            "POST",
-            "/eSCL/ScanJobs",
-            content=body.encode(),
-            headers={"Content-Type": "text/xml"},
-        )
-        if response.status_code == 503:
-            raise ScannerError("The scanner is busy. Try again in a moment.", _describe(response))
+        deadline = time.monotonic() + REFUSED_SECONDS
+        while True:
+            response = self._request(
+                "POST",
+                "/eSCL/ScanJobs",
+                content=body.encode(),
+                headers={"Content-Type": "text/xml"},
+            )
+            if response.status_code != 503:
+                break
+            if time.monotonic() >= deadline:
+                raise ScannerError(
+                    "The scanner is busy. Try again in a moment.", _describe(response)
+                )
+            if self._stopped.wait(RETRY_SECONDS):
+                raise ScannerError("The scan was stopped.")
         if response.status_code == 409:
             raise ScannerError("The scanner refused the scan settings.", _describe(response))
         _check(response)
@@ -150,18 +229,48 @@ class EsclScanner:
         return job
 
     def _fetch(self, job: str) -> bytes:
-        deadline = time.monotonic() + PAGE_SECONDS
+        started = time.monotonic()
+        deadline = started + PAGE_SECONDS
+        missing = 0
+        denied = False
+        self._stopped.wait(FIRST_ASK_SECONDS)
         while (left := deadline - time.monotonic()) > 0 and not self._stopped.is_set():
             response = self._request(
                 "GET", f"{job}/NextDocument", timeout=httpx2.Timeout(left, connect=5)
             )
             if response.status_code in (404, 410):
-                raise ScannerError(
-                    "The scan was cancelled at the scanner, or it returned no page.",
-                    _describe(response),
+                # The scanner may say this about a job that it's still working on
+                try:
+                    status = self._status(job)
+                except ScannerError as error:
+                    log.warning("The state of the scan is unknown: %s", error)
+                    status = _Status("")
+                working = status.job in ("Pending", "Processing") or (
+                    not status.job and status.scanner == "Processing"
                 )
-            if response.status_code != 503:
+                missing = 0 if working else missing + 1
+                ended = status.job in ("Canceled", "Aborted", "Completed")
+                log.warning(
+                    "No page after %.1f s: %s. %s",
+                    time.monotonic() - started,
+                    _describe(response),
+                    status,
+                )
+                if ended or missing > MISSING_RETRIES:
+                    kind = (
+                        _EndedWithoutPage
+                        if status.job == "Completed" and status.images == 0
+                        else ScannerError
+                    )
+                    raise kind(
+                        "The scan was cancelled at the scanner, or it returned no page.",
+                        f"{_describe(response)} ({status})",
+                    )
+                denied = True
+            elif response.status_code != 503:
                 _check(response)
+                if denied:
+                    log.info("The page arrived after %.1f s", time.monotonic() - started)
                 return response.content
             # The page isn't ready yet
             self._stopped.wait(RETRY_SECONDS)
@@ -174,7 +283,8 @@ class EsclScanner:
         if job is None:
             return
         try:
-            self._client.delete(job)
+            response = self._client.delete(job)
+            log.info("Cancelled the scan job: HTTP %s", response.status_code)
         except httpx2.HTTPError as error:
             log.warning("The scan job couldn't be cancelled: %s", _name(error))
 

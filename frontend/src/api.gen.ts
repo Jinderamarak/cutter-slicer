@@ -840,6 +840,12 @@ export interface components {
              * @enum {string}
              */
             state: "running" | "done" | "failed";
+            /** Phase */
+            phase: ("waiting" | "scanning") | null;
+            /** Elapsed Seconds */
+            elapsed_seconds: number | null;
+            /** Expected Seconds */
+            expected_seconds: number | null;
             /** Drawing Id */
             drawing_id: string | null;
             /** Error */

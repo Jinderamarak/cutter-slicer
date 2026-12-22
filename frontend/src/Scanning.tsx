@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, errorMessage, type ScannerStatus } from "./api";
 import { Details } from "./Details";
+import { estimateProgress } from "./estimate";
 import { useServerEvents } from "./events";
 import { drawingHref } from "./links";
 
@@ -9,9 +10,17 @@ interface Problem {
   details: string | null;
 }
 
+/** When the page is expected, on this browser's clock in milliseconds. */
+interface Timing {
+  since: number;
+  expectedSeconds: number;
+}
+
 interface Scanner {
   configured: boolean;
   scanning: boolean;
+  /** Null until the scanner has begun. */
+  timing: Timing | null;
   problem: Problem | null;
   start: () => Promise<void>;
 }
@@ -19,6 +28,7 @@ interface Scanner {
 /** Follows scans, and opens the drawing when a scan that was started here is done. */
 export function useScanner(): Scanner {
   const [status, setStatus] = useState<ScannerStatus | null>(null);
+  const [timing, setTiming] = useState<Timing | null>(null);
   /** The scan that this page has seen running. Older failures aren't shown again. */
   const [watched, setWatched] = useState<string | null>(null);
   const [started, setStarted] = useState<string | null>(null);
@@ -30,6 +40,12 @@ export function useScanner(): Scanner {
     return api.scanner().then(
       (next) => {
         setStatus(next);
+        const { elapsed_seconds: elapsed, expected_seconds: expected } = next.scan ?? {};
+        setTiming(
+          elapsed != null && expected != null
+            ? { since: performance.now() - elapsed * 1000, expectedSeconds: expected }
+            : null,
+        );
         if (next.scan?.state === "running") {
           setWatched(next.scan.id);
           setRefused(null);
@@ -69,6 +85,7 @@ export function useScanner(): Scanner {
   return {
     configured: status?.configured ?? false,
     scanning,
+    timing,
     problem: scanning ? null : problem,
     start,
   };
@@ -77,16 +94,34 @@ export function useScanner(): Scanner {
 export function ScanButton({ scanner, disabled }: { scanner: Scanner; disabled: boolean }) {
   if (!scanner.configured) return null;
   return (
-    <>
-      {scanner.scanning && (
-        <span className="quiet" role="status">
-          This takes about 15 seconds.
-        </span>
-      )}
-      <button disabled={disabled || scanner.scanning} onClick={() => void scanner.start()}>
-        {scanner.scanning ? "Scanning…" : "Scan"}
-      </button>
-    </>
+    <button disabled={disabled || scanner.scanning} onClick={() => void scanner.start()}>
+      {scanner.scanning ? "Scanning…" : "Scan"}
+    </button>
+  );
+}
+
+export function ScanProgress({ scanner }: { scanner: Scanner }) {
+  const { scanning, timing } = scanner;
+  const [now, setNow] = useState(() => performance.now());
+  useEffect(() => {
+    if (!timing) return;
+    setNow(performance.now());
+    const timer = window.setInterval(() => setNow(performance.now()), 200);
+    return () => window.clearInterval(timer);
+  }, [timing]);
+
+  if (!scanning) return null;
+  const estimate =
+    timing && estimateProgress((now - timing.since) / 1000, timing.expectedSeconds);
+  return (
+    <div className="scan-progress">
+      {/* Without a value, the bar shows that something is going on */}
+      <progress aria-label="Scan progress" max={100} value={estimate?.percent} />
+      <p className="quiet">
+        <span role="status">{estimate ? "Scanning." : "Waiting for the scanner…"}</span>{" "}
+        {estimate?.text}
+      </p>
+    </div>
   );
 }
 
