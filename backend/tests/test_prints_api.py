@@ -111,8 +111,6 @@ def test_the_bed_must_be_confirmed(client, cutter, profile, bed_clear):
 
 def set_up(octoprint, problem):
     match problem:
-        case "disconnected":
-            octoprint.connected = False
         case "busy":
             octoprint.current, octoprint.state = "other.gcode", "printing"
         case "down":
@@ -124,7 +122,6 @@ def set_up(octoprint, problem):
 @pytest.mark.parametrize(
     ("problem", "message"),
     [
-        ("disconnected", "isn't connected"),
         ("busy", "busy"),
         ("down", "connection to OctoPrint failed"),
         ("proxy", "reported a problem"),
@@ -231,6 +228,79 @@ def test_connection_breaks_during_upload(client, octoprint, cutter, profile, mom
     result = wait_for(client, start(client, cutter, profile).json()["id"], state)
     if state == "failed":
         assert "Check the printer" in result["error"]
+
+
+# --- When the printer is off ---
+
+
+def test_a_printer_that_is_off_is_ready(client, octoprint):
+    octoprint.connected = False
+    status = client.get("/api/printer").json()
+    assert status["ready"]
+    assert "off or disconnected" in status["message"]
+    assert status["details"] == "Offline after error"
+
+
+@pytest.mark.parametrize("checks", [0, 4])
+def test_octoprint_turns_the_printer_on(client, octoprint, cutter, profile, checks):
+    octoprint.connected = False
+    octoprint.connects_after = checks
+    print_id = start(client, cutter, profile).json()["id"]
+    wait_for(client, print_id, lambda p: p["percent"] is not None)
+    assert octoprint.starts == 1
+    assert len(octoprint.uploads) == 1
+    octoprint.end(success=True)
+    wait_for(client, print_id, "done")
+
+
+def test_the_printer_stays_off(client, octoprint, cutter, profile, monkeypatch):
+    monkeypatch.setattr(prints, "CONNECT_SECONDS", 0.2)
+    octoprint.connected = False
+    result = wait_for(client, start(client, cutter, profile).json()["id"], "failed")
+    assert "didn't connect" in result["error"]
+    assert result["error_details"] == "Offline after error"
+
+
+@pytest.fixture
+def turning_on(client, octoprint, cutter, profile):
+    """The id of a print that was uploaded and waits for the printer."""
+    octoprint.connected = False
+    print_id = start(client, cutter, profile).json()["id"]
+    for _ in range(500):
+        if octoprint.uploads:
+            return print_id
+        time.sleep(0.02)
+    raise AssertionError("Nothing was uploaded")
+
+
+def test_cancel_while_the_printer_turns_on(client, octoprint, turning_on):
+    client.post(f"/api/prints/{turning_on}/cancel")
+    wait_for(client, turning_on, "cancelled")
+    octoprint.connected = True
+    assert octoprint.starts == 0
+
+
+def test_printer_taken_while_it_turns_on(client, octoprint, turning_on):
+    octoprint.current, octoprint.state = "other.gcode", "printing"
+    octoprint.connected = True
+    assert "busy" in wait_for(client, turning_on, "failed")["error"]
+    assert octoprint.starts == 0
+
+
+def test_octoprint_is_away_while_the_printer_turns_on(client, octoprint, turning_on):
+    octoprint.down = True
+    time.sleep(0.1)
+    octoprint.connected = True
+    octoprint.down = False
+    wait_for(client, turning_on, "printing")
+    assert octoprint.starts == 1
+
+
+def test_connection_breaks_while_starting(client, octoprint, turning_on):
+    octoprint.break_start = True
+    octoprint.connected = True
+    wait_for(client, turning_on, "printing")
+    assert octoprint.starts == 1
 
 
 # --- Cancelling ---

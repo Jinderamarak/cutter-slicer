@@ -54,9 +54,9 @@ export function PrintControls({ cutterId, profileId, disabled }: Props) {
           {error}
         </p>
       )}
-      {!printer.ready && (
-        <div className="warning">
-          {printer.message} <a href="#/prints">Show prints</a>
+      {printer.message && (
+        <div className={printer.ready ? "quiet" : "warning"}>
+          {printer.message} {!printer.ready && <a href="#/prints">Show prints</a>}
           <Details text={printer.details} />
         </div>
       )}

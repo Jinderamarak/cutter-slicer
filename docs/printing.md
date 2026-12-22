@@ -46,6 +46,7 @@ Configured on the server with a URL and an API key. The key is never sent to the
 | Purpose | Call |
 |---|---|
 | Upload and start | `POST /api/files/local` with `print=true` |
+| Start an uploaded file | `POST /api/files/local/{path}` with the `select` command and `print: true` |
 | Printer state | `GET /api/printer` |
 | Progress | `GET /api/job` |
 | Outcome | `GET /api/files/local/{path}`, where `prints.last` tells whether the last print of the file succeeded |
@@ -55,13 +56,22 @@ Tested with OctoPrint 2.0.3 and its virtual printer. It still offers the 1.x API
 
 Files are uploaded to the folder `cutter-slicer` and stay there after the print. The API key needs permission to upload files, print, and see the state.
 
-If the upload response shows that printing didn't start (`effectivePrint` is false), the print fails with a clear message.
+If the upload response shows that printing didn't start (`effectivePrint` is false), the print fails with a clear message, unless the printer was off. See below.
 
 ### Starting
 
 The user must confirm that the bed is clear for every print. The app can't see the bed, and starting on top of an old print can damage the printer.
 
-The app checks that the printer is connected and idle before slicing, and again before uploading. There is no queue: if the printer is busy, the app says so. The sliced G-code stays available for the next attempt.
+The app checks that OctoPrint answers and the printer isn't busy before slicing, and again before uploading. There is no queue: if the printer is busy, the app says so. The sliced G-code stays available for the next attempt.
+
+### Turning the printer on
+
+A print can be sent while the printer is off. The app doesn't control the power itself: the [PSU Control](https://github.com/kantlivelong/OctoPrint-PSUControl) plugin of OctoPrint turns the printer on when it sees an upload with `print=true`. In the plugin's settings, turn on:
+
+- Turning on for an API upload and print (`turnOnWhenApiUploadPrint`).
+- Connecting when powered on (`connectOnPowerOn`), unless OctoPrint connects by itself.
+
+The plugin doesn't wait until the printer is connected, so OctoPrint may store the file without printing it. The app then waits up to a minute for the connection and starts the file. The print stays in `uploading` meanwhile, and can be cancelled. If the printer doesn't connect, for example because the plugin isn't installed, the print fails with a message that says so.
 
 ## Print states
 

@@ -8,6 +8,7 @@ import logging
 import re
 import sqlite3
 import threading
+import time
 import unicodedata
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -17,7 +18,7 @@ from datetime import datetime
 from .db import Database
 from .drawings import Conflict, NotFound, now
 from .events import EventHub
-from .octoprint import FOLDER, OctoPrint, OctoPrintError, UnclearUpload
+from .octoprint import FOLDER, OctoPrint, OctoPrintError, UnclearStart
 from .schemas import Print, PrinterStatus
 from .slices import Slices
 
@@ -28,6 +29,8 @@ POLL_SECONDS = 2
 UNKNOWN_POLLS = 5
 # How long to wait for OctoPrint when it isn't clear whether a print started
 UNCLEAR_SECONDS = 120
+# How long a printer that was off may take to connect to OctoPrint
+CONNECT_SECONDS = 60
 
 SELECT = """
     SELECT p.*, c.name AS cutter_name, c.deleted AS cutter_deleted,
@@ -93,14 +96,21 @@ class Prints:
     # --- Reading ---
 
     def printer(self) -> PrinterStatus:
-        """Whether a print could start now."""
+        """Whether a print could be sent now."""
         if self.octoprint is None:
             return PrinterStatus(configured=False, ready=False, message=None, details=None)
         try:
-            self.octoprint.check_ready()
+            printer = self.octoprint.check_ready()
         except OctoPrintError as error:
             return PrinterStatus(
                 configured=True, ready=False, message=str(error), details=error.details
+            )
+        if not printer.connected:
+            return PrinterStatus(
+                configured=True,
+                ready=True,
+                message="The printer is off or disconnected. OctoPrint will try to turn it on.",
+                details=printer.text or None,
             )
         return PrinterStatus(configured=True, ready=True, message=None, details=None)
 
@@ -199,7 +209,7 @@ class Prints:
             self._finish(print_id, "failed", slice_.error)
             return False
         # Slicing takes a while, so the printer may have been used for something else
-        self.octoprint.check_ready()
+        printer = self.octoprint.check_ready()
         with self.db.transaction() as con:
             going = con.execute(
                 "UPDATE prints SET state = 'uploading' WHERE id = ? AND cancel_requested = 0",
@@ -210,14 +220,49 @@ class Prints:
             return False
         self._changed(print_id)
         try:
-            self.octoprint.print_file(self.slices.gcode(slice_id)[1], path)
-        except UnclearUpload:
+            if not self.octoprint.print_file(self.slices.gcode(slice_id)[1], path):
+                if printer.connected:
+                    raise OctoPrintError(
+                        "OctoPrint received the file but didn't start the print. The printer may"
+                        " have become busy or disconnected, or the API key may not be allowed to"
+                        " print."
+                    )
+                if not self._start_when_connected(print_id, path):
+                    self._finish(print_id, "cancelled")
+                    return False
+        except UnclearStart:
             return self._has_started(print_id, path)
         self._printing(print_id)
         return True
 
+    def _start_when_connected(self, print_id: str, path: str) -> bool:
+        """Starts an uploaded file once the printer is on. False if it was cancelled before."""
+        deadline = time.monotonic() + CONNECT_SECONDS
+        while True:
+            try:
+                printer = self.octoprint.printer()
+                ours = printer.busy and self.octoprint.job().path == path
+                details = printer.text
+            except OctoPrintError as error:
+                printer, details = None, str(error)
+            if printer and printer.busy:
+                if ours:
+                    return True
+                raise OctoPrintError("The printer is busy with another print.")
+            if self._cancel_requested(print_id):
+                return False
+            if printer and printer.connected and self.octoprint.start_file(path):
+                return True
+            if time.monotonic() >= deadline:
+                raise OctoPrintError(
+                    "The printer didn't connect to OctoPrint. Check that it has power, and that"
+                    " PSU Control turns it on for uploads.",
+                    details or None,
+                )
+            self._wait(POLL_SECONDS)
+
     def _has_started(self, print_id: str, path: str) -> bool:
-        """Finds out whether an interrupted upload led to a print."""
+        """Finds out whether an interrupted request led to a print."""
         attempts = 0
         waited = 0.0
         while attempts < UNKNOWN_POLLS and waited < UNCLEAR_SECONDS:

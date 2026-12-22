@@ -233,8 +233,9 @@ class PrintRequest(BaseModel):
 class PrinterStatus(BaseModel):
     # False if printing isn't set up on this server
     configured: bool
+    # Whether a print can be sent. The printer itself may still be off.
     ready: bool
-    # Why the printer isn't ready, and the technical cause if there is one
+    # Why the printer isn't ready or is off, and the technical cause if there is one
     message: str | None
     details: str | None
 

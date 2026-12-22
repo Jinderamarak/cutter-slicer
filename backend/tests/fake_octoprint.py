@@ -17,6 +17,11 @@ class FakeOctoPrint:
         self.records = {}  # path -> last print
         self.uploads = {}
         self.refuse_print = False
+        # With PSU Control: how many state checks after the upload the printer connects, 0 at once
+        self.connects_after = None
+        self.connecting = None  # the checks left
+        self.starts = 0
+        self.break_start = False  # after the print has started
         self.break_upload = None  # "before" or "after" the print starts
         self.cancels = 0
         self.fail_with = None  # an HTTP status for every request
@@ -55,6 +60,10 @@ class FakeOctoPrint:
 
     def answer(self, method, path, body):
         if path.startswith("/api/printer"):
+            if self.connecting is not None:
+                self.connecting -= 1
+                if self.connecting <= 0:
+                    self.connected, self.connecting = True, None
             if not self.connected:
                 return 409, {"error": "Printer is not operational"}
             busy = self.state != "idle"
@@ -85,6 +94,13 @@ class FakeOctoPrint:
             return self.upload(body.decode())
         if path.startswith("/api/files/local/"):
             name = path.removeprefix("/api/files/local/")
+            if method == "POST":
+                assert json.loads(body) == {"command": "select", "print": True}
+                assert name in self.uploads
+                if not self.connected or self.state != "idle":
+                    return 409, {"error": "Printer is not operational"}
+                self.begin(name)
+                return (None, None) if self.break_start else (204, None)
             if name not in self.uploads:
                 return 404, {"error": "not found"}
             record = self.records.get(name)
@@ -99,12 +115,21 @@ class FakeOctoPrint:
         assert re.search(r'name="print"\s+true', text)
         path = f"{folder}/{name}"
         self.uploads[path] = text
+        if not self.connected and self.connects_after is not None:
+            if self.connects_after == 0:
+                self.connected = True
+            else:
+                self.connecting = self.connects_after
         starts = self.connected and self.state == "idle" and not self.refuse_print
         if starts:
-            self.current, self.state, self.percent = path, "printing", 25.0
+            self.begin(path)
         if self.break_upload == "after":
             return None, None
         return 201, {"done": True, "effectivePrint": starts}
+
+    def begin(self, path):
+        self.starts += 1
+        self.current, self.state, self.percent = path, "printing", 25.0
 
     def end(self, success, record=True):
         if record:

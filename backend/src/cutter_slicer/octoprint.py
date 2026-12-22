@@ -22,8 +22,8 @@ class OctoPrintError(Exception):
         self.details = details
 
 
-class UnclearUpload(OctoPrintError):
-    """The connection broke during the upload, so the print may or may not have started."""
+class UnclearStart(OctoPrintError):
+    """The connection broke while starting a print, so it may or may not have started."""
 
 
 @dataclass(frozen=True)
@@ -64,13 +64,15 @@ class OctoPrint:
 
     # --- State ---
 
-    def check_ready(self) -> None:
-        """Raises an error that says why a print can't start now."""
+    def check_ready(self) -> Printer:
+        """Raises an error that says why a print can't be sent now.
+
+        A printer that isn't connected is fine, since OctoPrint may turn it on for the print.
+        """
         printer = self.printer()
-        if not printer.connected:
-            raise OctoPrintError("The printer isn't connected to OctoPrint.", printer.text or None)
         if printer.busy:
             raise OctoPrintError("The printer is busy with another print.")
+        return printer
 
     def printer(self) -> Printer:
         response = self._request("GET", "/printer?exclude=temperature,sd", allowed={409})
@@ -110,8 +112,12 @@ class OctoPrint:
 
     # --- Actions ---
 
-    def print_file(self, gcode: Path, path: str) -> None:
-        """Uploads a file and starts printing it."""
+    def print_file(self, gcode: Path, path: str) -> bool:
+        """Uploads a file to print. False if OctoPrint only stored it.
+
+        With the PSU Control plugin, this also turns the printer on. The plugin doesn't wait until
+        the printer is connected, and without that OctoPrint doesn't start the print.
+        """
         folder, name = path.rsplit("/", 1)
         with gcode.open("rb") as file:
             response = self._request(
@@ -120,12 +126,20 @@ class OctoPrint:
                 data={"path": folder, "print": "true"},
                 files={"file": (name, file, "text/x-gcode")},
                 timeout=UPLOAD_TIMEOUT,
+                unclear=True,
             )
-        if not _parse(response).get("effectivePrint"):
-            raise OctoPrintError(
-                "OctoPrint received the file but didn't start the print. The printer may have"
-                " become busy or disconnected, or the API key may not be allowed to print."
-            )
+        return bool(_parse(response).get("effectivePrint"))
+
+    def start_file(self, path: str) -> bool:
+        """Prints an uploaded file. False if the printer isn't able to start it now."""
+        response = self._request(
+            "POST",
+            f"/files/local/{quote(path)}",
+            json={"command": "select", "print": True},
+            allowed={409},
+            unclear=True,
+        )
+        return response.status_code != 409
 
     def cancel(self) -> None:
         """Cancels whatever is printing, so check first what that is."""
@@ -152,7 +166,7 @@ class OctoPrint:
             self._problem = None
         return response
 
-    def _send(self, method: str, path: str, allowed: set[int], **options):
+    def _send(self, method: str, path: str, allowed: set[int], unclear: bool = False, **options):
         if not self._key:
             raise OctoPrintError("OCTOPRINT_API_KEY isn't set on the server.")
         try:
@@ -163,7 +177,7 @@ class OctoPrint:
                 message = "The HTTPS certificate of OctoPrint isn't trusted."
             raise OctoPrintError(message, _describe(error)) from error
         except (httpx2.HTTPError, httpx2.InvalidURL) as error:
-            kind = UnclearUpload if "files" in options else OctoPrintError
+            kind = UnclearStart if unclear else OctoPrintError
             raise kind("The connection to OctoPrint failed.", _describe(error)) from error
         if response.is_success or response.status_code in allowed:
             return response

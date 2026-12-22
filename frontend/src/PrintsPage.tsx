@@ -78,9 +78,10 @@ function PrinterLine({ printer }: { printer: PrinterStatus }) {
       </div>
     );
   return (
-    <p className="quiet">
-      The printer is ready. Open a <a href="#/cutters">cutter</a> to print it.
-    </p>
+    <div className="quiet">
+      {printer.message ?? "The printer is ready."} Open a <a href="#/cutters">cutter</a> to print it.
+      <Details text={printer.details} />
+    </div>
   );
 }
 

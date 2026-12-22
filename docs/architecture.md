@@ -59,7 +59,7 @@ All under `/api`. FastAPI's generated OpenAPI schema is the detailed reference, 
 | Endpoint | Purpose |
 |---|---|
 | `GET /status` | Health check; PrusaSlicer version |
-| `GET /printer` | Whether OctoPrint is configured, and whether a print can start now or why not |
+| `GET /printer` | Whether OctoPrint is configured, and whether a print can be sent now or why not. A printer that is off counts as ready |
 | `GET /drawings` | List saved drawings |
 | `POST /drawings` | Upload an image and start detection |
 | `POST /drawings/scan` | Start a scan in the background. When it is done, it becomes a drawing and detection starts |
