@@ -101,7 +101,7 @@ def gif() -> bytes:
 def test_bad_uploads_are_rejected(client, tmp_path, data):
     response = upload(client, data)
     assert response.status_code == 422
-    assert isinstance(response.json()["detail"], str)
+    assert response.json()["detail"]["code"]
     assert client.get("/api/drawings").json() == []
     assert list((tmp_path / "drawings").iterdir()) == []
 
@@ -182,7 +182,7 @@ def test_failed_detection_is_reported(client, monkeypatch):
     monkeypatch.setattr(detection, "detect", fail)
     drawing = finished(client, upload(client).json()["id"])
     assert drawing["detection_state"] == "failed"
-    assert "by hand" in drawing["detection_error"]
+    assert "by hand" in drawing["detection_error"]["text"]
     assert save(client, drawing, [triangle()]).status_code == 200
 
 

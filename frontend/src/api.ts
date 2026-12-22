@@ -1,6 +1,9 @@
 import type { components } from "./api.gen";
+import i18n from "./i18n";
+import { serverText } from "./serverText";
 
 type Schemas = components["schemas"];
+export type Message = Schemas["Message"];
 export type Drawing = Schemas["Drawing"];
 export type DrawingSummary = Schemas["DrawingSummary"];
 export type Outline = Schemas["Outline"];
@@ -36,6 +39,10 @@ export class ApiError extends Error {
   }
 }
 
+/** Requests that make no sense, which the app never sends, are answered with something else. */
+const isMessage = (detail: unknown): detail is Message =>
+  typeof detail === "object" && detail !== null && "code" in detail && "text" in detail;
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const form = body instanceof FormData;
   let response: Response;
@@ -46,7 +53,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
       body: form ? body : body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
-    throw new ApiError("The server can't be reached.", 0);
+    throw new ApiError(i18n.t("errors.unreachable"), 0);
   }
   if (!response.ok) {
     const detail = await response.json().then(
@@ -54,7 +61,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
       () => undefined,
     );
     throw new ApiError(
-      typeof detail === "string" ? detail : `Something went wrong (error ${response.status}).`,
+      isMessage(detail) ? serverText(detail) : i18n.t("errors.status", { status: response.status }),
       response.status,
     );
   }
@@ -135,5 +142,5 @@ export const api = {
 };
 
 export function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : "Something went wrong.";
+  return error instanceof Error ? error.message : i18n.t("errors.unknown");
 }

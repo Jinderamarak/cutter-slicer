@@ -15,6 +15,7 @@ import {
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { STLLoader } from "three/addons/loaders/STLLoader.js";
+import { useTranslation } from "react-i18next";
 
 /** Tilt of the first view, away from looking straight down */
 const TILT = (35 * Math.PI) / 180;
@@ -118,6 +119,7 @@ function decode(base64: string): ArrayBuffer {
 
 /** Shows a binary STL, given as base64. */
 export default function ModelView({ stl }: { stl: string | null }) {
+  const { t } = useTranslation();
   const container = useRef<HTMLDivElement>(null);
   const viewer = useRef<Viewer | null>(null);
   const [printed, setPrinted] = useState(false);
@@ -146,17 +148,17 @@ export default function ModelView({ stl }: { stl: string | null }) {
         ref={container}
         className="model"
         role="img"
-        aria-label={`3D model, ${printed ? "as printed, blade up" : "as used, blade down"}`}
+        aria-label={t(printed ? "model.labelPrinted" : "model.labelUsed")}
       />
-      {failed && <p className="busy">This browser can't show 3D models.</p>}
+      {failed && <p className="busy">{t("model.unsupported")}</p>}
       <div className="view-buttons">
         <button aria-pressed={!printed} onClick={() => setPrinted(false)}>
-          As used
+          {t("model.used")}
         </button>
         <button aria-pressed={printed} onClick={() => setPrinted(true)}>
-          As printed
+          {t("model.printed")}
         </button>
-        <button onClick={() => viewer.current?.resetView()}>Reset view</button>
+        <button onClick={() => viewer.current?.resetView()}>{t("model.resetView")}</button>
       </div>
     </>
   );

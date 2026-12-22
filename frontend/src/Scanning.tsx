@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { api, errorMessage, type ScannerStatus } from "./api";
 import { Details } from "./Details";
 import { estimateProgress } from "./estimate";
 import { useServerEvents } from "./events";
 import { drawingHref } from "./links";
+import { serverText } from "./serverText";
 
 interface Problem {
   message: string;
@@ -27,6 +29,7 @@ interface Scanner {
 
 /** Follows scans, and opens the drawing when a scan that was started here is done. */
 export function useScanner(): Scanner {
+  const { t } = useTranslation();
   const [status, setStatus] = useState<ScannerStatus | null>(null);
   const [timing, setTiming] = useState<Timing | null>(null);
   /** The scan that this page has seen running. Older failures aren't shown again. */
@@ -81,7 +84,10 @@ export function useScanner(): Scanner {
   const scanning = starting || scan?.state === "running";
   const problem = refused
     ? { message: refused, details: null }
-    : failed && { message: failed.error ?? "The scan failed.", details: failed.details };
+    : failed && {
+        message: failed.error ? serverText(failed.error) : t("scanning.failed"),
+        details: failed.details,
+      };
   return {
     configured: status?.configured ?? false,
     scanning,
@@ -92,15 +98,17 @@ export function useScanner(): Scanner {
 }
 
 export function ScanButton({ scanner, disabled }: { scanner: Scanner; disabled: boolean }) {
+  const { t } = useTranslation();
   if (!scanner.configured) return null;
   return (
     <button disabled={disabled || scanner.scanning} onClick={() => void scanner.start()}>
-      {scanner.scanning ? "Scanning…" : "Scan"}
+      {scanner.scanning ? t("scanning.scanning") : t("scanning.scan")}
     </button>
   );
 }
 
 export function ScanProgress({ scanner }: { scanner: Scanner }) {
+  const { t } = useTranslation();
   const { scanning, timing } = scanner;
   const [now, setNow] = useState(() => performance.now());
   useEffect(() => {
@@ -116,9 +124,9 @@ export function ScanProgress({ scanner }: { scanner: Scanner }) {
   return (
     <div className="scan-progress">
       {/* Without a value, the bar shows that something is going on */}
-      <progress aria-label="Scan progress" max={100} value={estimate?.percent} />
+      <progress aria-label={t("scanning.progress")} max={100} value={estimate?.percent} />
       <p className="quiet">
-        <span role="status">{estimate ? "Scanning." : "Waiting for the scanner…"}</span>{" "}
+        <span role="status">{estimate ? t("scanning.running") : t("scanning.waiting")}</span>{" "}
         {estimate?.text}
       </p>
     </div>
@@ -126,10 +134,11 @@ export function ScanProgress({ scanner }: { scanner: Scanner }) {
 }
 
 export function ScanProblem({ scanner }: { scanner: Scanner }) {
+  const { t } = useTranslation();
   if (!scanner.problem) return null;
   return (
     <div className="error" role="alert">
-      {scanner.problem.message} You can also upload an image.
+      {scanner.problem.message} {t("scanning.uploadInstead")}
       <Details text={scanner.problem.details} />
     </div>
   );

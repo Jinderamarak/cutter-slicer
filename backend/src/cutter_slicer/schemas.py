@@ -3,6 +3,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
+from .messages import Message
+
 Coordinate = Annotated[float, Field(ge=-1e6, le=1e6, allow_inf_nan=False)]
 Point = tuple[Coordinate, Coordinate]
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
@@ -38,7 +40,7 @@ class DrawingSummary(BaseModel):
     height: int
     mm_per_px: float | None
     detection_state: Literal["running", "done", "failed"]
-    detection_error: str | None
+    detection_error: Message | None
     created: datetime
     updated: datetime
 
@@ -110,8 +112,8 @@ class Cutter(BaseModel):
     width_mm: float | None
     height_mm: float | None
     stl_hash: str | None
-    warnings: list[str]
-    error: str | None
+    warnings: list[Message]
+    error: Message | None
     created: datetime
     updated: datetime
 
@@ -136,7 +138,7 @@ class Preview(BaseModel):
     stl: Annotated[str, Field(description="Binary STL in print position, as base64")]
     width_mm: float
     height_mm: float
-    warnings: list[str]
+    warnings: list[Message]
 
 
 class CreateCutterRequest(BaseModel):
@@ -164,7 +166,7 @@ class Profile(BaseModel):
     slicer_version: str | None
     bed_width_mm: float
     bed_depth_mm: float
-    warning: str | None
+    warning: Message | None
     created: datetime
     updated: datetime
 
@@ -185,7 +187,7 @@ class Slice(BaseModel):
     state: Literal["slicing", "done", "failed"]
     # The cutter, profile or PrusaSlicer changed since then
     outdated: bool
-    error: str | None
+    error: Message | None
     print_seconds: int | None
     filament_mm: float | None
     filament_g: float | None
@@ -215,10 +217,10 @@ class Print(BaseModel):
     remaining_seconds: int | None
     paused: bool
     progress_updated: datetime | None
-    connection_problem: str | None
+    connection_problem: Message | None
     # Total time, once done
     print_seconds: float | None
-    error: str | None
+    error: Message | None
     error_details: str | None
     created: datetime
     finished: datetime | None
@@ -236,7 +238,7 @@ class PrinterStatus(BaseModel):
     # Whether a print can be sent. The printer itself may still be off.
     ready: bool
     # Why the printer isn't ready or is off, and the technical cause if there is one
-    message: str | None
+    message: Message | None
     details: str | None
 
 
@@ -253,7 +255,7 @@ class Scan(BaseModel):
     # The result
     drawing_id: str | None = None
     # Why it failed, and the technical cause if there is one
-    error: str | None = None
+    error: Message | None = None
     details: str | None = None
 
 

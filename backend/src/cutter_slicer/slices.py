@@ -13,6 +13,7 @@ from .cutters import Cutters
 from .db import Database
 from .drawings import NotFound, now
 from .events import EventHub
+from .messages import message
 from .profiles import read_profile_row
 from .schemas import Slice
 from .slicer import Estimates, Slicer, SlicerError, check_fits, read_estimates
@@ -52,7 +53,7 @@ class Slices:
         with self.db.transaction() as con:
             con.execute(
                 "UPDATE slices SET state = 'failed', error = ? WHERE state = 'slicing'",
-                ("The server was restarted while slicing. Slice again.",),
+                (message("slicingRestarted").model_dump_json(),),
             )
         self.remove_unused_files()
 
@@ -149,10 +150,10 @@ class Slices:
         except NotFound:
             return  # deleted before its turn
         except SlicerError as problem:
-            error = str(problem)
+            error = problem.message
         except Exception:
             log.exception("Slicing failed for slice %s", slice_id)
-            error = "Slicing failed because of a problem on the server."
+            error = message("slicingFailed")
         try:
             with self.db.transaction() as con:
                 con.execute(
@@ -160,7 +161,7 @@ class Slices:
                     " filament_g = ? WHERE id = ?",
                     (
                         "failed" if error else "done",
-                        error,
+                        error.model_dump_json() if error else None,
                         estimates.print_seconds,
                         estimates.filament_mm,
                         estimates.filament_g,

@@ -545,9 +545,8 @@ export interface components {
             /** Stl Hash */
             stl_hash: string | null;
             /** Warnings */
-            warnings: string[];
-            /** Error */
-            error: string | null;
+            warnings: components["schemas"]["Message"][];
+            error: components["schemas"]["Message"] | null;
             /**
              * Created
              * Format: date-time
@@ -581,8 +580,7 @@ export interface components {
              * @enum {string}
              */
             detection_state: "running" | "done" | "failed";
-            /** Detection Error */
-            detection_error: string | null;
+            detection_error: components["schemas"]["Message"] | null;
             /**
              * Created
              * Format: date-time
@@ -621,8 +619,7 @@ export interface components {
              * @enum {string}
              */
             detection_state: "running" | "done" | "failed";
-            /** Detection Error */
-            detection_error: string | null;
+            detection_error: components["schemas"]["Message"] | null;
             /**
              * Created
              * Format: date-time
@@ -638,6 +635,20 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** Message */
+        Message: {
+            /** Code */
+            code: ("notFound" | "imageTooLarge" | "imageTooManyPixels" | "imageTooSmall" | "imageWrongFormat" | "imageDamaged" | "drawingHasCutters" | "calibrationTooClose" | "detectionRunning" | "detectionAlreadyRunning" | "detectionFailed" | "outlinesChanged" | "bladeThickness" | "totalHeight" | "flangeWidth" | "flangeHeight" | "parameterRange" | "flangeTooNarrow" | "outlineOpen" | "drawingWithoutSize" | "outlineTooFewPoints" | "outlineCrosses" | "outlineTooThin" | "noSolidModel" | "modelDamaged" | "pieceSmall" | "notchNarrow" | "partNarrow" | "configTooLarge" | "configWrongFile" | "configBundle" | "configResin" | "configIncomplete" | "configScripts" | "configNoBed" | "configTestFailed" | "configVersionUnknown" | "configVersionDiffers" | "cutterTooLarge" | "slicerMissing" | "slicerTimeout" | "slicerReported" | "slicerSilent" | "slicingStopped" | "slicingRestarted" | "slicingFailed" | "printerBusy" | "printerOff" | "printerDidNotConnect" | "octoprintNoKey" | "octoprintUnreachable" | "octoprintCertificate" | "octoprintConnection" | "octoprintRefused" | "octoprintProblem" | "octoprintWrongAnswer" | "octoprintNotSetUp" | "octoprintRemoved" | "printRunning" | "printEnded" | "printRestarted" | "printNotStarted" | "printUnclear" | "printInterrupted" | "printUnknown" | "printStopped" | "scannerNotSetUp" | "scanRunning" | "scanNotSaved" | "scanStopped" | "scanNoPage" | "scannerNoFlatbed" | "scannerSettings" | "scannerRefused" | "scannerCheck" | "scannerBusy" | "scannerNotUnderstood" | "scannerSlow" | "scannerWrongAnswer" | "scannerUnreachable" | "scannerInsecure" | "scannerConnection" | "scannerUnsupported" | "scannerProblem" | "scannerBadImage") | null;
+            /** Params */
+            params: {
+                [key: string]: string | number | components["schemas"]["Message"];
+            };
+            /**
+             * Text
+             * @description In English, for when there is no translation
+             */
+            text: string;
         };
         /** Outline */
         Outline: {
@@ -700,7 +711,7 @@ export interface components {
             /** Height Mm */
             height_mm: number;
             /** Warnings */
-            warnings: string[];
+            warnings: components["schemas"]["Message"][];
         };
         /**
          * PreviewRequest
@@ -745,12 +756,10 @@ export interface components {
             paused: boolean;
             /** Progress Updated */
             progress_updated: string | null;
-            /** Connection Problem */
-            connection_problem: string | null;
+            connection_problem: components["schemas"]["Message"] | null;
             /** Print Seconds */
             print_seconds: number | null;
-            /** Error */
-            error: string | null;
+            error: components["schemas"]["Message"] | null;
             /** Error Details */
             error_details: string | null;
             /**
@@ -780,8 +789,7 @@ export interface components {
             configured: boolean;
             /** Ready */
             ready: boolean;
-            /** Message */
-            message: string | null;
+            message: components["schemas"]["Message"] | null;
             /** Details */
             details: string | null;
         };
@@ -801,8 +809,7 @@ export interface components {
             bed_width_mm: number;
             /** Bed Depth Mm */
             bed_depth_mm: number;
-            /** Warning */
-            warning: string | null;
+            warning: components["schemas"]["Message"] | null;
             /**
              * Created
              * Format: date-time
@@ -848,8 +855,7 @@ export interface components {
             expected_seconds: number | null;
             /** Drawing Id */
             drawing_id: string | null;
-            /** Error */
-            error: string | null;
+            error: components["schemas"]["Message"] | null;
             /** Details */
             details: string | null;
         };
@@ -878,8 +884,7 @@ export interface components {
             state: "slicing" | "done" | "failed";
             /** Outdated */
             outdated: boolean;
-            /** Error */
-            error: string | null;
+            error: components["schemas"]["Message"] | null;
             /** Print Seconds */
             print_seconds: number | null;
             /** Filament Mm */

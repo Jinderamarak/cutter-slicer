@@ -46,7 +46,7 @@ def scan(client):
 def fails(client, message):
     result = scan(client)
     assert result["state"] == "failed"
-    assert message in result["error"]
+    assert message in result["error"]["text"]
     assert result["drawing_id"] is None
     assert client.get("/api/drawings").json() == []
     return result
@@ -152,7 +152,7 @@ def test_stopping_while_waiting(settings, scanner):
         if scans.latest.state != "running":
             break
         time.sleep(0.02)
-    assert "stopped" in scans.latest.error
+    assert "stopped" in scans.latest.error.text
     assert scanner.settings is None
 
 
@@ -279,7 +279,7 @@ def test_one_scan_at_a_time_and_stopping_frees_the_scanner(settings, scanner):
         assert client.post("/api/drawings/scan").status_code == 202
         response = client.post("/api/drawings/scan")
         assert response.status_code == 409
-        assert "already running" in response.json()["detail"]
+        assert "already running" in response.json()["detail"]["text"]
         while scanner.not_ready == 10_000:
             time.sleep(0.01)
     for _ in range(100):

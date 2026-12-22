@@ -11,6 +11,7 @@ from .db import Database
 from .drawings import NotFound, now
 from .events import EventHub
 from .geometry import Parameters
+from .messages import Message, message
 from .schemas import Profile
 from .slicer import TEST_SECONDS, Slicer, SlicerError, check_fits, read_profile
 from .slicer import Profile as CheckedProfile
@@ -111,7 +112,7 @@ class Profiles:
                 output = Path(folder) / "test.gcode"
                 self.slicer.slice(model.stl, profile.config, output, TEST_SECONDS)
         except SlicerError as error:
-            raise SlicerError(f"Slicing a small test cutter failed. {error}") from error
+            raise SlicerError("configTestFailed", reason=error.message) from error
         return profile
 
     def _changed(self, profile_id: str) -> None:
@@ -160,14 +161,11 @@ def _add_revision(
     )
 
 
-def _version_warning(exported: str | None, server: str | None) -> str | None:
+def _version_warning(exported: str | None, server: str | None) -> Message | None:
     if server is None:
         return None  # nothing can be sliced at all, which the page says once
     if exported is None:
-        return "The file doesn't say which PrusaSlicer version exported it."
+        return message("configVersionUnknown")
     if exported.split(".")[:2] == server.split(".")[:2]:
         return None
-    return (
-        f"Exported by PrusaSlicer {exported}, but the server uses {server}."
-        " Some settings may work differently."
-    )
+    return message("configVersionDiffers", exported=exported, server=server)

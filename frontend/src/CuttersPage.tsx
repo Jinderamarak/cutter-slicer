@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { api, type Cutter, errorMessage } from "./api";
 import { useServerEvents } from "./events";
 import { cutterHref, formatMm } from "./links";
 import { Navigation } from "./Navigation";
+import { serverText } from "./serverText";
 
 export function CuttersPage() {
+  const { t } = useTranslation();
   const [cutters, setCutters] = useState<Cutter[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -17,7 +20,7 @@ export function CuttersPage() {
   return (
     <main className="library">
       <Navigation current="cutters" />
-      <h1>Cutters</h1>
+      <h1>{t("cutters.title")}</h1>
       {error && (
         <p className="error" role="alert">
           {error}
@@ -25,8 +28,7 @@ export function CuttersPage() {
       )}
       {cutters?.length === 0 && (
         <p className="quiet">
-          No cutters yet. Open a <a href="#/">drawing</a>, select a closed outline and press “Make
-          cutter”.
+          <Trans i18nKey="cutters.empty" components={{ a: <a href="#/" /> }} />
         </p>
       )}
       <ul className="cards">
@@ -42,12 +44,15 @@ export function CuttersPage() {
               <strong>{cutter.name}</strong>
             </a>
             {cutter.error ? (
-              <p className="warn">{cutter.error}</p>
+              <p className="warn">{serverText(cutter.error)}</p>
             ) : (
               cutter.width_mm !== null &&
               cutter.height_mm !== null && (
                 <p className="quiet">
-                  {formatMm(cutter.width_mm)} × {formatMm(cutter.height_mm)} mm
+                  {t("common.sizeMm", {
+                    width: formatMm(cutter.width_mm),
+                    height: formatMm(cutter.height_mm),
+                  })}
                 </p>
               )
             )}

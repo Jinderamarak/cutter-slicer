@@ -14,6 +14,8 @@ import trimesh
 from shapely import MultiPoint, Polygon
 from shapely.affinity import translate
 
+from .messages import Message, UserError, message
+
 SLICE_SECONDS = 300
 TEST_SECONDS = 90
 MAX_PROFILE_BYTES = 2 * 1024 * 1024
@@ -31,8 +33,8 @@ REQUIRED = [
 ]
 
 
-class SlicerError(Exception):
-    """The message is shown to the user."""
+class SlicerError(UserError):
+    """The profile or the cutter can't be sliced."""
 
 
 @dataclass(frozen=True)
@@ -59,11 +61,11 @@ def read_profile(data: bytes) -> Profile:
     The result is written from the parsed settings, so PrusaSlicer sees nothing that wasn't checked.
     """
     if len(data) > MAX_PROFILE_BYTES:
-        raise SlicerError("The file is too large to be a PrusaSlicer config.")
+        raise SlicerError("configTooLarge")
     try:
         text = data.decode("utf-8-sig")
     except UnicodeDecodeError:
-        raise SlicerError("This is not a PrusaSlicer config file.") from None
+        raise SlicerError("configWrongFile") from None
 
     settings: dict[str, str] = {}
     version = None
@@ -76,29 +78,20 @@ def read_profile(data: bytes) -> Profile:
         if not line:
             continue
         if line.startswith("["):
-            raise SlicerError(
-                "This is a bundle of several presets. In PrusaSlicer, use"
-                " File → Export → Export Config instead."
-            )
+            raise SlicerError("configBundle")
         key, separator, value = line.partition("=")
         key = key.strip()
         if not separator or not re.fullmatch(r"[A-Za-z0-9_]+", key) or key in settings:
-            raise SlicerError("This is not a PrusaSlicer config file.")
+            raise SlicerError("configWrongFile")
         settings[key] = value.strip()
 
     technology = settings.get("printer_technology")
     if technology is not None and technology != "FFF":
-        raise SlicerError("This config is for a resin printer. Only filament printers work.")
+        raise SlicerError("configResin")
     if any(not settings.get(key) for key in REQUIRED):
-        raise SlicerError(
-            "The config is not complete. In PrusaSlicer, select the printer, filament and print"
-            " settings, then use File → Export → Export Config."
-        )
+        raise SlicerError("configIncomplete")
     if settings.get("post_process", "").strip('"; '):
-        raise SlicerError(
-            "The config runs post-processing scripts, which is not allowed on the server. Remove"
-            " them in PrusaSlicer under Print Settings → Output options, and export again."
-        )
+        raise SlicerError("configScripts")
     settings["post_process"] = ""  # even an empty quoted script makes PrusaSlicer stop and ask
     settings["binary_gcode"] = "0"
     settings = {
@@ -125,7 +118,7 @@ def _read_bed(value: str) -> list[tuple[float, float]]:
     except ValueError:
         polygon = None
     if polygon is None or not polygon.is_valid or not polygon.area > 0:
-        raise SlicerError("The config has no usable bed shape.")
+        raise SlicerError("configNoBed")
     return points
 
 
@@ -138,9 +131,11 @@ def check_fits(stl: bytes, bed: Sequence[tuple[float, float]]) -> None:
     centred = translate(model, (x0 + x1 - left - right) / 2, (y0 + y1 - front - back) / 2)
     if not plate.buffer(0.01).covers(centred):
         raise SlicerError(
-            f"The cutter doesn't fit the printer's bed. With its flange it is"
-            f" {right - left:.1f} × {back - front:.1f} mm, and the bed is"
-            f" {x1 - x0:.0f} × {y1 - y0:.0f} mm."
+            "cutterTooLarge",
+            width=right - left,
+            depth=back - front,
+            bedWidth=x1 - x0,
+            bedDepth=y1 - y0,
         )
 
 
@@ -212,7 +207,7 @@ class Slicer:
     def require_version(self) -> str:
         version = self.version()
         if version is None:
-            raise SlicerError("PrusaSlicer isn't available on the server.")
+            raise SlicerError("slicerMissing")
         return version
 
     def stop(self) -> None:
@@ -250,7 +245,7 @@ class Slicer:
                 errors="replace",
             )
         except OSError as error:
-            raise SlicerError("PrusaSlicer isn't available on the server.") from error
+            raise SlicerError("slicerMissing") from error
         self._process = process
         try:
             if self._stopped:
@@ -259,19 +254,17 @@ class Slicer:
         except subprocess.TimeoutExpired:
             process.kill()
             process.communicate()
-            raise SlicerError(f"Slicing took longer than {seconds:g} seconds.") from None
+            raise SlicerError("slicerTimeout", seconds=seconds) from None
         finally:
             self._process = None
         if self._stopped:
-            raise SlicerError("The server was stopped while slicing. Slice again.")
+            raise SlicerError("slicingStopped")
         return process.returncode, log
 
 
-def _explain(log: str) -> str:
+def _explain(log: str) -> Message:
     """PrusaSlicer's own words, without its progress messages."""
     lines = [line.strip() for line in log.splitlines()]
     lines = [line for line in lines if line and not re.match(r"\d+ => ", line)]
     text = "\n".join(lines)[-1500:]
-    return (
-        f"PrusaSlicer reported: {text}" if text else "PrusaSlicer stopped without an explanation."
-    )
+    return message("slicerReported", output=text) if text else message("slicerSilent")

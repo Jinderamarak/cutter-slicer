@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { api, errorMessage, type PrinterStatus } from "./api";
 import { Details } from "./Details";
 import { useServerEvents } from "./events";
+import { serverText } from "./serverText";
 
 const CHECK_SECONDS = 10;
 
@@ -13,6 +15,7 @@ interface Props {
 
 /** Starts a print, after the user has confirmed that the bed is clear. */
 export function PrintControls({ cutterId, profileId, disabled }: Props) {
+  const { t } = useTranslation();
   const [printer, setPrinter] = useState<PrinterStatus | null>(null);
   const [bedClear, setBedClear] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -56,7 +59,8 @@ export function PrintControls({ cutterId, profileId, disabled }: Props) {
       )}
       {printer.message && (
         <div className={printer.ready ? "quiet" : "warning"}>
-          {printer.message} {!printer.ready && <a href="#/prints">Show prints</a>}
+          {serverText(printer.message)}{" "}
+          {!printer.ready && <a href="#/prints">{t("printing.showPrints")}</a>}
           <Details text={printer.details} />
         </div>
       )}
@@ -67,7 +71,7 @@ export function PrintControls({ cutterId, profileId, disabled }: Props) {
           disabled={starting || !printer.ready}
           onChange={(event) => setBedClear(event.target.checked)}
         />
-        The printer's bed is clear
+        {t("printing.bedClear")}
       </label>
       <div className="row">
         <button
@@ -75,7 +79,7 @@ export function PrintControls({ cutterId, profileId, disabled }: Props) {
           disabled={disabled || starting || !bedClear || !printer.ready}
           onClick={() => void start()}
         >
-          {starting ? "Starting…" : "Print"}
+          {starting ? t("printing.starting") : t("printing.print")}
         </button>
       </div>
     </>

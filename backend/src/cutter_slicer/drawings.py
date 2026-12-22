@@ -17,6 +17,7 @@ from shapely import LineString, unary_union
 from . import detection, images
 from .db import Database
 from .events import EventHub
+from .messages import UserError, message
 from .schemas import Calibration, Drawing, DrawingSummary, Outline
 
 log = logging.getLogger(__name__)
@@ -28,8 +29,12 @@ class NotFound(Exception):
     pass
 
 
-class Conflict(Exception):
-    """The request doesn't fit the current state. The message is shown to the user."""
+class Conflict(UserError):
+    """The request doesn't fit the current state."""
+
+
+class CalibrationError(UserError):
+    """The scale can't be worked out from the two points."""
 
 
 class Drawings:
@@ -134,9 +139,7 @@ class Drawings:
             ).fetchall()
             if cutters:
                 names = ", ".join(f'"{row["name"]}"' for row in cutters)
-                raise Conflict(
-                    f"These cutters were made from this drawing: {names}. Delete them first."
-                )
+                raise Conflict("drawingHasCutters", names=names)
             con.execute("DELETE FROM drawings WHERE id = ?", (drawing_id,))
         shutil.rmtree(self.files / drawing_id, ignore_errors=True)
         self._changed(drawing_id)
@@ -144,7 +147,7 @@ class Drawings:
     def calibrate(self, drawing_id: str, calibration: Calibration) -> Drawing:
         distance_px = math.dist(calibration.a, calibration.b)
         if distance_px < MIN_CALIBRATION_PX:
-            raise ValueError("The two points are too close together. Place them further apart.")
+            raise CalibrationError("calibrationTooClose")
         self._update(
             drawing_id,
             "mm_per_px = ?, calibration = ?",
@@ -157,9 +160,9 @@ class Drawings:
         with self.db.transaction() as con:
             row = read_row(con, drawing_id)
             if row["detection_state"] == "running":
-                raise Conflict("Lines are being detected. Wait until that is finished.")
+                raise Conflict("detectionRunning")
             if row["outlines_version"] != version:
-                raise Conflict("The outlines were changed somewhere else.")
+                raise Conflict("outlinesChanged")
             _replace_outlines(con, drawing_id, outlines)
         self._changed(drawing_id)
         return version + 1
@@ -168,7 +171,7 @@ class Drawings:
         with self.db.transaction() as con:
             row = read_row(con, drawing_id)
             if row["detection_state"] == "running":
-                raise Conflict("Lines are already being detected.")
+                raise Conflict("detectionAlreadyRunning")
             con.execute(
                 "UPDATE drawings SET detection_state = 'running', detection_error = NULL"
                 " WHERE id = ?",
@@ -205,7 +208,7 @@ class Drawings:
                     con.execute(
                         "UPDATE drawings SET detection_state = 'failed', detection_error = ?"
                         " WHERE id = ?",
-                        ("Lines could not be detected. You can still draw by hand.", drawing_id),
+                        (message("detectionFailed").model_dump_json(), drawing_id),
                     )
             except sqlite3.Error:
                 log.exception("Could not record the failure")

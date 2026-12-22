@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { api, type Cutter, errorMessage } from "./api";
 import { CutterWorkspace, PreviewInfo } from "./CutterWorkspace";
 import { useServerEvents } from "./events";
@@ -16,6 +17,7 @@ import {
 
 /** A saved cutter. */
 export function CutterPage({ id }: { id: string }) {
+  const { t } = useTranslation();
   const [cutter, setCutter] = useState<Cutter | null>(null);
   // Null until something is changed, so that changes made elsewhere show up
   const [edits, setEdits] = useState<ParameterTexts | null>(null);
@@ -70,12 +72,12 @@ export function CutterPage({ id }: { id: string }) {
       setEdits(null);
     });
   function rename() {
-    const name = window.prompt("Name of the cutter", cutter?.name)?.trim();
+    const name = window.prompt(t("cutter.renamePrompt"), cutter?.name)?.trim();
     if (name && name !== cutter?.name)
       void run(async () => setCutter(await api.updateCutter(id, { name })));
   }
   function remove() {
-    if (window.confirm(`Delete the cutter "${cutter?.name}"? This can't be undone.`))
+    if (window.confirm(t("cutter.deleteConfirm", { name: cutter?.name })))
       void run(async () => {
         await api.deleteCutter(id);
         window.location.hash = "#/cutters";
@@ -84,9 +86,9 @@ export function CutterPage({ id }: { id: string }) {
 
   return (
     <CutterWorkspace
-      back={{ href: "#/cutters", label: "Cutters" }}
+      back={{ href: "#/cutters", label: t("cutter.back") }}
       title={cutter?.name ?? ""}
-      status={changed && <span className="warn">Parameters not saved</span>}
+      status={changed && <span className="warn">{t("cutter.notSaved")}</span>}
       preview={preview}
       loading={loading}
     >
@@ -102,20 +104,20 @@ export function CutterPage({ id }: { id: string }) {
             <div className="row">
               {!changed && !previewError && (
                 <a className="button" href={api.modelUrl(id)} download>
-                  Download STL
+                  {t("cutter.downloadStl")}
                 </a>
               )}
               <button disabled={saving} onClick={rename}>
-                Rename
+                {t("common.rename")}
               </button>
               <button disabled={saving} onClick={remove}>
-                Delete
+                {t("common.delete")}
               </button>
             </div>
           </section>
           <SliceSection cutterId={id} disabled={changed || !!cutter.error} />
           <section>
-            <h2>Parameters</h2>
+            <h2>{t("parameters.title")}</h2>
             {defaults && <ParameterFields defaults={defaults} texts={texts} onChange={setEdits} />}
             {changed && (
               <div className="row">
@@ -124,23 +126,20 @@ export function CutterPage({ id }: { id: string }) {
                   disabled={saving || !overrides || !!previewError}
                   onClick={() => void save()}
                 >
-                  Save changes
+                  {t("cutter.saveChanges")}
                 </button>
                 <button disabled={saving} onClick={() => setEdits(null)}>
-                  Discard
+                  {t("cutter.discard")}
                 </button>
               </div>
             )}
           </section>
           {cutter.drawing_id && (
             <section>
-              <h2>Drawing</h2>
-              <p className="hint">
-                This cutter has its own copy of the outline. To change the shape or size, edit the
-                drawing and make a new cutter.
-              </p>
+              <h2>{t("cutter.drawing")}</h2>
+              <p className="hint">{t("cutter.drawingHint")}</p>
               <p>
-                <a href={drawingHref(cutter.drawing_id)}>Open the drawing</a>
+                <a href={drawingHref(cutter.drawing_id)}>{t("cutter.openDrawing")}</a>
               </p>
             </section>
           )}

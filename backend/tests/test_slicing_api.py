@@ -89,19 +89,19 @@ def test_profiles(client):
 def test_version_warning(client, header, warning):
     data = header + PROFILE.split(b"\n", 1)[1]
     shown = upload(client, data=data).json()["warning"]
-    assert shown is None if warning is None else warning in shown
+    assert shown is None if warning is None else warning in shown["text"]
 
 
 def test_bad_profiles_are_not_saved(client, slicer_behaviour):
-    assert "bundle" in upload(client, data=b"[presets]\n").json()["detail"]
+    assert "bundle" in upload(client, data=b"[presets]\n").json()["detail"]["text"]
     assert upload(client, name=" ").status_code == 422
     tiny = upload(client, data=changed(bed_shape="0x0,9x0,9x9,0x9"))
-    assert "doesn't fit" in tiny.json()["detail"]
+    assert "doesn't fit" in tiny.json()["detail"]["text"]
     slicer_behaviour.write_text("message")
     response = upload(client)
     assert response.status_code == 422
-    assert "Something is wrong with the settings" in response.json()["detail"]
-    assert "=>" not in response.json()["detail"]
+    assert "Something is wrong with the settings" in response.json()["detail"]["text"]
+    assert "=>" not in response.json()["detail"]["text"]
     assert client.get("/api/profiles").json() == []
 
 
@@ -111,7 +111,7 @@ def test_without_prusaslicer(tmp_path):
         assert client.get("/api/status").json()["slicer_version"] is None
         response = upload(client)
         assert response.status_code == 422
-        assert "isn't available" in response.json()["detail"]
+        assert "isn't available" in response.json()["detail"]["text"]
 
 
 # --- Slices ---
@@ -165,7 +165,7 @@ def test_failures(client, cutter, profile, slicer_behaviour, behaviour, message)
     slicer_behaviour.write_text(behaviour)
     result = slice_now(client, cutter, profile)
     assert result["state"] == "failed"
-    assert message in result["error"]
+    assert message in result["error"]["text"]
     assert client.get(f"/api/slices/{result['id']}/gcode").status_code == 404
     # The next attempt slices again
     slicer_behaviour.write_text("work")
@@ -176,7 +176,7 @@ def test_a_cutter_too_big_for_the_bed(client, cutter):
     small = upload(client, data=changed(bed_shape="0x0,45x0,45x45,0x45")).json()["id"]
     result = slice_now(client, cutter, small)
     assert result["state"] == "failed"
-    assert "50.0 × 50.0 mm, and the bed is 45 × 45 mm" in result["error"]
+    assert "50.0 × 50.0 mm, and the bed is 45 × 45 mm" in result["error"]["text"]
 
 
 def test_missing_things(client, cutter, profile):
@@ -203,7 +203,7 @@ def test_stopping_while_slicing(settings, client, cutter, profile, slicer_behavi
     with TestClient(create_app(settings)) as restarted:
         result = finished(restarted, slice_id)
         assert result["state"] == "failed"
-        assert "Slice again" in result["error"]
+        assert "Slice again" in result["error"]["text"]
         slicer_behaviour.write_text("work")
         assert slice_now(restarted, cutter, profile)["state"] == "done"
     client.__enter__()

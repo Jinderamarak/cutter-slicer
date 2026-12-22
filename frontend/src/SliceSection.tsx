@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { api, errorMessage, type Profile, type Slice } from "./api";
 import { useServerEvents } from "./events";
-import { formatDuration } from "./links";
+import { formatDuration, formatNumber } from "./links";
 import { PrintControls } from "./PrintControls";
+import { serverText } from "./serverText";
 
 interface Props {
   cutterId: string;
@@ -12,6 +14,7 @@ interface Props {
 
 /** Slices a saved cutter with a profile, offers the G-code, and prints it. */
 export function SliceSection({ cutterId, disabled }: Props) {
+  const { t } = useTranslation();
   const [profiles, setProfiles] = useState<Profile[] | null>(null);
   const [slices, setSlices] = useState<Slice[] | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
@@ -57,7 +60,7 @@ export function SliceSection({ cutterId, disabled }: Props) {
 
   return (
     <section>
-      <h2>Print</h2>
+      <h2>{t("slicing.title")}</h2>
       {error && (
         <p className="error" role="alert">
           {error}
@@ -65,13 +68,13 @@ export function SliceSection({ cutterId, disabled }: Props) {
       )}
       {profiles?.length === 0 && (
         <p className="hint">
-          Upload a PrusaSlicer <a href="#/profiles">profile</a> first.
+          <Trans i18nKey="slicing.noProfiles" components={{ a: <a href="#/profiles" /> }} />
         </p>
       )}
       {profile && slices && (
         <>
           <label>
-            Profile
+            {t("slicing.profile")}
             <select value={profile.id} onChange={(event) => setChosen(event.target.value)}>
               {profiles?.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -80,17 +83,19 @@ export function SliceSection({ cutterId, disabled }: Props) {
               ))}
             </select>
           </label>
-          {profile.warning && <p className="warning">{profile.warning}</p>}
-          {slice?.state === "failed" && <p className="error">{slice.error}</p>}
+          {profile.warning && <p className="warning">{serverText(profile.warning)}</p>}
+          {slice?.state === "failed" && slice.error && (
+            <p className="error">{serverText(slice.error)}</p>
+          )}
           {slice?.state === "done" ? (
             <>
               <Estimates slice={slice} />
               <div className="row">
                 {disabled ? (
-                  <button disabled>Download G-code</button>
+                  <button disabled>{t("slicing.download")}</button>
                 ) : (
                   <a className="button" href={api.gcodeUrl(slice.id)} download>
-                    Download G-code
+                    {t("slicing.download")}
                   </a>
                 )}
               </div>
@@ -98,7 +103,7 @@ export function SliceSection({ cutterId, disabled }: Props) {
           ) : (
             <div className="row">
               <button disabled={busy || disabled} onClick={() => void start()}>
-                {busy ? "Slicing…" : slice ? "Slice again" : "Slice"}
+                {busy ? t("slicing.slicing") : slice ? t("slicing.sliceAgain") : t("slicing.slice")}
               </button>
             </div>
           )}
@@ -110,9 +115,11 @@ export function SliceSection({ cutterId, disabled }: Props) {
 }
 
 function Estimates({ slice }: { slice: Slice }) {
+  const { t } = useTranslation();
   const filament = [
-    slice.filament_g !== null && `${slice.filament_g.toFixed(1)} g`,
-    slice.filament_mm !== null && `${(slice.filament_mm / 1000).toFixed(2)} m`,
+    slice.filament_g !== null && t("slicing.grams", { value: formatNumber(slice.filament_g, 1) }),
+    slice.filament_mm !== null &&
+      t("slicing.metres", { value: formatNumber(slice.filament_mm / 1000, 2) }),
   ].filter(Boolean);
   return (
     <div>
@@ -120,7 +127,10 @@ function Estimates({ slice }: { slice: Slice }) {
         <p className="size">{formatDuration(slice.print_seconds)}</p>
       )}
       <p className="hint">
-        {["Estimated print time", filament.length > 0 && `${filament.join(", ")} of filament`]
+        {[
+          t("slicing.printTime"),
+          filament.length > 0 && t("slicing.filament", { amount: filament.join(", ") }),
+        ]
           .filter(Boolean)
           .join(" · ")}
       </p>

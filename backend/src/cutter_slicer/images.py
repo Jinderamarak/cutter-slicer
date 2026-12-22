@@ -7,6 +7,8 @@ from dataclasses import dataclass
 import numpy as np
 from PIL import Image, ImageOps, UnidentifiedImageError
 
+from .messages import UserError
+
 MAX_UPLOAD_BYTES = 25 * 1024 * 1024
 MAX_PIXELS = 120_000_000
 MIN_SIDE = 50
@@ -19,8 +21,8 @@ Image.MAX_IMAGE_PIXELS = MAX_PIXELS
 EXTENSIONS = {"JPEG": "jpg", "PNG": "png"}
 
 
-class ImageError(ValueError):
-    """The upload can't be used. The message is shown to the user."""
+class ImageError(UserError):
+    """The upload can't be used."""
 
 
 @dataclass
@@ -31,7 +33,7 @@ class LoadedImage:
 
 def load_image(data: bytes) -> LoadedImage:
     if len(data) > MAX_UPLOAD_BYTES:
-        raise ImageError("The image is larger than 25 MB.")
+        raise ImageError("imageTooLarge")
     try:
         with warnings.catch_warnings():
             # Our own pixel limit below replaces Pillow's warning.
@@ -39,19 +41,19 @@ def load_image(data: bytes) -> LoadedImage:
             image = Image.open(io.BytesIO(data), formats=list(EXTENSIONS))
             extension = EXTENSIONS[image.format or ""]
             if image.width * image.height > MAX_PIXELS:
-                raise ImageError("The image has too many pixels. Use one below 120 megapixels.")
+                raise ImageError("imageTooManyPixels")
             if min(image.size) < MIN_SIDE:
-                raise ImageError("The image is too small.")
+                raise ImageError("imageTooSmall")
             image.load()
             image = ImageOps.exif_transpose(image)
     except ImageError:
         raise
     except Image.DecompressionBombError as error:
-        raise ImageError("The image has too many pixels. Use one below 120 megapixels.") from error
+        raise ImageError("imageTooManyPixels") from error
     except UnidentifiedImageError as error:
-        raise ImageError("Only JPEG and PNG images can be used.") from error
+        raise ImageError("imageWrongFormat") from error
     except Exception as error:
-        raise ImageError("The image is damaged and can't be read.") from error
+        raise ImageError("imageDamaged") from error
     return LoadedImage(_to_rgb(image), extension)
 
 

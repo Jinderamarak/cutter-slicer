@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { api, errorMessage } from "./api";
 import { CutterWorkspace, PreviewInfo } from "./CutterWorkspace";
 import { cutterHref, drawingHref } from "./links";
@@ -18,6 +19,7 @@ interface Draft {
 
 /** Turns the chosen outlines of a drawing into cutters, one each. */
 export function NewCuttersPage(props: { drawingId: string; outlineIds: string[] }) {
+  const { t } = useTranslation();
   const { drawingId, outlineIds } = props;
   const [drafts, setDrafts] = useState<Draft[] | null>(null);
   const [activeId, setActiveId] = useState(outlineIds[0]);
@@ -93,8 +95,8 @@ export function NewCuttersPage(props: { drawingId: string; outlineIds: string[] 
 
   return (
     <CutterWorkspace
-      back={{ href: drawingHref(drawingId), label: "Drawing" }}
-      title={count > 1 ? `${count} new cutters` : "New cutter"}
+      back={{ href: drawingHref(drawingId), label: t("newCutters.back") }}
+      title={t("newCutters.title", { count: Math.max(count, 1) })}
       preview={preview}
       loading={loading}
     >
@@ -104,13 +106,13 @@ export function NewCuttersPage(props: { drawingId: string; outlineIds: string[] 
         </p>
       )}
       {drafts && count === 0 && (
-        <p className="hint">These outlines aren't in the drawing any more. Go back and select again.</p>
+        <p className="hint">{t("newCutters.gone")}</p>
       )}
       {drafts && active && (
         <>
           {count > 1 && (
             <section>
-              <h2>Cutters</h2>
+              <h2>{t("newCutters.list")}</h2>
               <ul className="drafts">
                 {drafts.map((draft) => (
                   <li key={draft.outline}>
@@ -118,10 +120,10 @@ export function NewCuttersPage(props: { drawingId: string; outlineIds: string[] 
                       aria-pressed={draft === active}
                       onClick={() => setActiveId(draft.outline)}
                     >
-                      {draft.name || "No name"}
+                      {draft.name || t("newCutters.noName")}
                     </button>
                     <button
-                      aria-label={`Leave out ${draft.name}`}
+                      aria-label={t("newCutters.leaveOut", { name: draft.name })}
                       onClick={() => setDrafts(drafts.filter((other) => other !== draft))}
                     >
                       ×
@@ -138,7 +140,7 @@ export function NewCuttersPage(props: { drawingId: string; outlineIds: string[] 
               <p className="error">{active.error}</p>
             )}
             <label>
-              Name
+              {t("common.name")}
               <input
                 className="text"
                 maxLength={200}
@@ -148,12 +150,12 @@ export function NewCuttersPage(props: { drawingId: string; outlineIds: string[] 
             </label>
           </section>
           <section>
-            <h2>Parameters</h2>
-            {count > 1 && <p className="hint">Used for all {count} cutters. You can change each one later.</p>}
+            <h2>{t("parameters.title")}</h2>
+            {count > 1 && <p className="hint">{t("newCutters.sharedParameters", { count })}</p>}
             {defaults && <ParameterFields defaults={defaults} texts={texts} onChange={setTexts} />}
           </section>
           <button className="primary" disabled={!canSave} onClick={() => void save()}>
-            {saving ? "Saving…" : count > 1 ? `Save ${count} cutters` : "Save to library"}
+            {saving ? t("common.saving") : t("newCutters.save", { count })}
           </button>
         </>
       )}

@@ -8,6 +8,7 @@ import {
   useState,
 } from "react";
 import { Circle, Image as KonvaImage, Layer, Line, Rect, Stage } from "react-konva";
+import { useTranslation } from "react-i18next";
 import type { Outline } from "./api";
 import {
   distance,
@@ -78,6 +79,7 @@ const CLICK_SLACK = 4;
 const MIN_SEGMENT_FOR_ADDING = 28;
 
 export function EditorCanvas(props: Props) {
+  const { t } = useTranslation();
   const { width, height, outlines, selection, tool, locked } = props;
   const container = useRef<HTMLDivElement>(null);
   const stage = useRef<Konva.Stage>(null);
@@ -426,7 +428,7 @@ export function EditorCanvas(props: Props) {
       ref={container}
       className={`canvas tool-${tool}${spaceHeld || locked ? " panning" : ""}`}
       role="application"
-      aria-label="Outline editor"
+      aria-label={t("editor.canvas")}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
@@ -586,18 +588,18 @@ export function EditorCanvas(props: Props) {
       )}
       <div className="zoom" onPointerDown={(event) => event.stopPropagation()}>
         <button
-          aria-label="Zoom in"
+          aria-label={t("editor.zoomIn")}
           onClick={() => zoom(1.5, [area.width / 2, area.height / 2])}
         >
           +
         </button>
         <button
-          aria-label="Zoom out"
+          aria-label={t("editor.zoomOut")}
           onClick={() => zoom(1 / 1.5, [area.width / 2, area.height / 2])}
         >
           −
         </button>
-        <button onClick={() => setView(fitView(area))}>Fit</button>
+        <button onClick={() => setView(fitView(area))}>{t("editor.zoomFit")}</button>
       </div>
     </div>
   );

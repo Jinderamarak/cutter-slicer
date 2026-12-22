@@ -1,19 +1,20 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { api, errorMessage, type Preview, type PreviewSource } from "./api";
 import type { ParameterDefaults, ParameterOverrides } from "./api";
+import { formatLocale } from "./i18n";
 
 export type ParameterName = keyof ParameterDefaults;
 export type Overrides = Partial<Record<ParameterName, number>>;
 /** What the user typed, for the parameters that were touched */
 export type ParameterTexts = Partial<Record<ParameterName, string>>;
 
-const LABELS: Record<ParameterName, [string, string]> = {
-  blade_thickness: ["Blade thickness", "Thinner cuts more cleanly"],
-  total_height: ["Total height", "Including the flange"],
-  flange_width: ["Flange width", "The rim you press on, from the inside of the blade"],
-  flange_height: ["Flange height", ""],
-};
-const NAMES = Object.keys(LABELS) as ParameterName[];
+const NAMES: ParameterName[] = [
+  "blade_thickness",
+  "total_height",
+  "flange_width",
+  "flange_height",
+];
 
 /** The changed parameters, or null if something isn't a number. */
 export function parseParameters(
@@ -51,17 +52,17 @@ interface FieldsProps {
 }
 
 export function ParameterFields({ defaults, texts, onChange }: FieldsProps) {
+  const { t } = useTranslation();
   return (
     <>
       {NAMES.map((name) => {
         const { default: normal, min, max } = defaults[name];
-        const [label, hint] = LABELS[name];
         const text = texts[name] ?? String(normal);
         const value = Number(text.replace(",", "."));
         const wrong = !text.trim() || !(value >= min && value <= max);
         return (
           <div key={name} className="parameter">
-            <label htmlFor={name}>{label}</label>
+            <label htmlFor={name}>{t(`parameters.${name}.label`)}</label>
             <span className="unit">
               <input
                 id={name}
@@ -75,18 +76,25 @@ export function ParameterFields({ defaults, texts, onChange }: FieldsProps) {
               {value !== normal && (
                 <button
                   type="button"
-                  aria-label={`Reset ${label.toLowerCase()} to ${normal} mm`}
+                  aria-label={t(`parameters.${name}.reset`, {
+                    value: normal.toLocaleString(formatLocale()),
+                  })}
                   onClick={() => {
                     const { [name]: _, ...rest } = texts;
                     onChange(rest);
                   }}
                 >
-                  Reset
+                  {t("parameters.reset")}
                 </button>
               )}
             </span>
             <p id={`${name}-hint`} className={wrong ? "hint warn" : "hint"}>
-              {wrong ? `Enter ${min} to ${max} mm.` : hint}
+              {wrong
+                ? t("parameters.range", {
+                    min: min.toLocaleString(formatLocale()),
+                    max: max.toLocaleString(formatLocale()),
+                  })
+                : name !== "flange_height" && t(`parameters.${name}.hint`)}
             </p>
           </div>
         );

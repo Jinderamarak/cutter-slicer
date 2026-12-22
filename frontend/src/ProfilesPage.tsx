@@ -1,9 +1,13 @@
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { api, errorMessage, type Profile, type Status } from "./api";
 import { useServerEvents } from "./events";
+import { formatLocale } from "./i18n";
 import { Navigation } from "./Navigation";
+import { serverText } from "./serverText";
 
 export function ProfilesPage() {
+  const { t } = useTranslation();
   const [profiles, setProfiles] = useState<Profile[] | null>(null);
   const [status, setStatus] = useState<Status | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -35,31 +39,25 @@ export function ProfilesPage() {
   }
 
   function rename(profile: Profile) {
-    const name = window.prompt("Name of the profile", profile.name)?.trim();
+    const name = window.prompt(t("profiles.renamePrompt"), profile.name)?.trim();
     if (name && name !== profile.name)
       void run(profile.id, () => api.updateProfile(profile.id, { name }));
   }
 
   function remove(profile: Profile) {
-    if (
-      window.confirm(
-        `Delete the profile "${profile.name}" and the G-code made with it? This can't be undone.`,
-      )
-    )
+    if (window.confirm(t("profiles.deleteConfirm", { name: profile.name })))
       void run(profile.id, () => api.deleteProfile(profile.id));
   }
 
   return (
     <main className="library">
       <Navigation current="profiles" />
-      <h1>Profiles</h1>
+      <h1>{t("profiles.title")}</h1>
       {status &&
         (status.slicer_version ? (
-          <p className="quiet">The server slices with PrusaSlicer {status.slicer_version}.</p>
+          <p className="quiet">{t("profiles.slicerVersion", { version: status.slicer_version })}</p>
         ) : (
-          <p className="error">
-            PrusaSlicer isn't available on the server, so nothing can be sliced.
-          </p>
+          <p className="error">{t("profiles.noSlicer")}</p>
         ))}
 
       <NewProfile
@@ -74,20 +72,30 @@ export function ProfilesPage() {
         </p>
       )}
 
-      {profiles?.length === 0 && <p className="quiet">No profiles yet.</p>}
+      {profiles?.length === 0 && <p className="quiet">{t("profiles.empty")}</p>}
       <ul className="profiles">
         {profiles?.map((profile) => (
           <li key={profile.id} className="panel">
             <h2>
-              {profile.name} {profile.is_default && <span className="badge">Default</span>}
+              {profile.name}{" "}
+              {profile.is_default && <span className="badge">{t("profiles.default")}</span>}
             </h2>
             <p className="quiet">
-              Bed {Math.round(profile.bed_width_mm)} × {Math.round(profile.bed_depth_mm)} mm
-              {profile.slicer_version && ` · from PrusaSlicer ${profile.slicer_version}`} ·{" "}
-              {profile.revision > 1 ? "replaced" : "uploaded"}{" "}
-              {new Date(profile.updated).toLocaleDateString()}
+              {[
+                t("profiles.bed", {
+                  width: Math.round(profile.bed_width_mm),
+                  depth: Math.round(profile.bed_depth_mm),
+                }),
+                profile.slicer_version &&
+                  t("profiles.fromVersion", { version: profile.slicer_version }),
+                t(profile.revision > 1 ? "profiles.replaced" : "profiles.uploaded", {
+                  date: new Date(profile.updated).toLocaleDateString(formatLocale()),
+                }),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </p>
-            {profile.warning && <p className="warning">{profile.warning}</p>}
+            {profile.warning && <p className="warning">{serverText(profile.warning)}</p>}
             <div className="row">
               {!profile.is_default && (
                 <button
@@ -96,22 +104,22 @@ export function ProfilesPage() {
                     void run(profile.id, () => api.updateProfile(profile.id, { is_default: true }))
                   }
                 >
-                  Make default
+                  {t("profiles.makeDefault")}
                 </button>
               )}
               <FileButton
-                label={busy === profile.id ? "Working…" : "Replace"}
-                description={`New config for ${profile.name}`}
+                label={busy === profile.id ? t("profiles.working") : t("profiles.replace")}
+                description={t("profiles.replaceFile", { name: profile.name })}
                 disabled={busy !== null}
                 onFile={(file) =>
                   void run(profile.id, () => api.replaceProfile(profile.id, file))
                 }
               />
               <button disabled={busy !== null} onClick={() => rename(profile)}>
-                Rename
+                {t("common.rename")}
               </button>
               <button disabled={busy !== null} onClick={() => remove(profile)}>
-                Delete
+                {t("common.delete")}
               </button>
             </div>
           </li>
@@ -128,6 +136,7 @@ interface NewProfileProps {
 }
 
 function NewProfile({ busy, uploading, onUpload }: NewProfileProps) {
+  const { t } = useTranslation();
   const [file, setFile] = useState<File | null>(null);
   const [name, setName] = useState("");
 
@@ -138,14 +147,13 @@ function NewProfile({ busy, uploading, onUpload }: NewProfileProps) {
 
   return (
     <form className="panel" onSubmit={(event) => void submit(event)}>
-      <h2>New profile</h2>
+      <h2>{t("profiles.new")}</h2>
       <p>
-        In PrusaSlicer, select the printer, filament and print settings. Then use{" "}
-        <strong>File → Export → Export Config</strong> and choose that file here.
+        <Trans i18nKey="profiles.instructions" components={{ strong: <strong /> }} />
       </p>
       {file && (
         <label>
-          Name
+          {t("common.name")}
           <input
             className="text"
             value={name}
@@ -159,12 +167,12 @@ function NewProfile({ busy, uploading, onUpload }: NewProfileProps) {
       <div className="row">
         {file && (
           <button className="primary" disabled={busy || !name.trim()}>
-            {uploading ? "Checking with a test slice…" : "Save profile"}
+            {uploading ? t("profiles.checking") : t("profiles.save")}
           </button>
         )}
         <FileButton
-          label={file ? "Choose another file" : "Choose file"}
-          description="PrusaSlicer config"
+          label={file ? t("profiles.chooseAnother") : t("profiles.chooseFile")}
+          description={t("profiles.file")}
           disabled={busy}
           onFile={(chosen) => {
             setFile(chosen);

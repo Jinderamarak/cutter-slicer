@@ -98,7 +98,7 @@ def test_what_cant_become_a_cutter(client, tmp_path, drawing, outline_id, parame
         create(client, drawing, outline_id, parameters=parameters),
     ):
         assert response.status_code == 422
-        assert message in response.json()["detail"]
+        assert message in response.json()["detail"]["text"]
     assert client.get("/api/cutters").json() == []
     assert list((tmp_path / "cutters").iterdir()) == []
 
@@ -108,7 +108,7 @@ def test_a_scale_is_needed(client):
     save(client, drawing, OUTLINES)
     response = create(client, drawing["id"])
     assert response.status_code == 422
-    assert "size" in response.json()["detail"]
+    assert "size" in response.json()["detail"]["text"]
 
 
 def test_missing_things(client, drawing):
@@ -170,7 +170,7 @@ def test_deleting(client, tmp_path, drawing):
     cutter = create(client, drawing).json()
     response = client.delete(f"/api/drawings/{drawing}")
     assert response.status_code == 409
-    assert '"Box"' in response.json()["detail"]
+    assert '"Box"' in response.json()["detail"]["text"]
     assert client.delete(f"/api/cutters/{cutter['id']}").status_code == 204
     assert list((tmp_path / "cutters").iterdir()) == []
     assert client.delete(f"/api/drawings/{drawing}").status_code == 204
@@ -190,15 +190,16 @@ def test_a_cutter_that_fails_later_stays_in_the_library(client, drawing, monkeyp
     cutter = create(client, drawing).json()
 
     def fail(*args):
-        raise CutterError("Doesn't work any more.")
+        raise CutterError("noSolidModel")
 
     with monkeypatch.context() as patch:
         patch.setattr(geometry, "GENERATOR_VERSION", 999)
         patch.setattr(geometry, "generate", fail)
         response = client.get(f"/api/cutters/{cutter['id']}/model.stl")
-        assert (response.status_code, response.json()["detail"]) == (422, "Doesn't work any more.")
+        assert response.status_code == 422
+        assert response.json()["detail"]["code"] == "noSolidModel"
         (listed,) = client.get("/api/cutters").json()
-        assert listed["error"] == "Doesn't work any more."
+        assert listed["error"] == response.json()["detail"]
         assert listed["width_mm"] == pytest.approx(40)
     # A later version that can make it again clears the error
     assert client.get(f"/api/cutters/{cutter['id']}").json() == cutter

@@ -15,6 +15,7 @@ from .db import Database
 from .drawings import NotFound, now, read_outlines, read_row
 from .events import EventHub
 from .geometry import CutterError, Model, Parameters
+from .messages import Message
 from .schemas import Cutter
 
 
@@ -53,7 +54,7 @@ class Cutters:
             stl = path.read_bytes()
             if hashlib.sha256(stl).hexdigest() == cutter.stl_hash:
                 return cutter.stl_hash, stl
-        raise CutterError("The model's file is damaged. Change and save a parameter to renew it.")
+        raise CutterError("modelDamaged")
 
     # --- Generating ---
 
@@ -77,9 +78,9 @@ class Cutters:
         if outline is None:
             raise NotFound
         if not outline.closed:
-            raise CutterError("The outline is open. Close it in the drawing first.")
+            raise CutterError("outlineOpen")
         if drawing["mm_per_px"] is None:
-            raise CutterError("The drawing has no size yet. Set it in the drawing first.")
+            raise CutterError("drawingWithoutSize")
         return outline.points, drawing["mm_per_px"]
 
     def _current(self, cutter_id: str) -> sqlite3.Row:
@@ -97,7 +98,7 @@ class Cutters:
             try:
                 model, error = _generate(row, overrides), None
             except CutterError as problem:
-                model, error = None, str(problem)
+                model, error = None, problem.message
             if model:
                 self._write(cutter_id, model)
             with self.db.transaction() as con:
@@ -227,15 +228,15 @@ def _model_key(overrides: dict[str, float]) -> str:
 
 
 def _set_model(
-    con: sqlite3.Connection, cutter_id: str, key: str, model: Model | None, error: str | None
+    con: sqlite3.Connection, cutter_id: str, key: str, model: Model | None, error: Message | None
 ) -> None:
     con.execute(
         "UPDATE cutters SET model_key = ?, error = ?, stl_hash = ?, warnings = ? WHERE id = ?",
         (
             key,
-            error,
+            error.model_dump_json() if error else None,
             hashlib.sha256(model.stl).hexdigest() if model else None,
-            json.dumps(model.warnings if model else []),
+            json.dumps([warning.model_dump() for warning in model.warnings] if model else []),
             cutter_id,
         ),
     )

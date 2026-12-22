@@ -11,9 +11,11 @@ from manifold3d import CrossSection, Manifold
 from PIL import Image, ImageDraw
 from shapely import MultiPolygon, Polygon
 
-# Raise this when the same outline and parameters would give a different model, so that
-# saved models are made again.
-GENERATOR_VERSION = 1
+from .messages import Message, UserError, message
+
+# Raise this when the same outline and parameters would give a different model or warnings, so that
+# that saved models are made again.
+GENERATOR_VERSION = 2
 
 
 @dataclass(frozen=True)
@@ -31,10 +33,10 @@ PARAMETERS = {
     "flange_height": Range(default=2, min=1, max=5),
 }
 LABELS = {
-    "blade_thickness": "Blade thickness",
-    "total_height": "Total height",
-    "flange_width": "Flange width",
-    "flange_height": "Flange height",
+    "blade_thickness": "bladeThickness",
+    "total_height": "totalHeight",
+    "flange_width": "flangeWidth",
+    "flange_height": "flangeHeight",
 }
 
 MIN_PART_WIDTH = 3.0
@@ -61,14 +63,14 @@ class Parameters:
             allowed = PARAMETERS[name]
             if not allowed.min <= value <= allowed.max:
                 raise CutterError(
-                    f"{LABELS[name]} must be between {allowed.min:g} and {allowed.max:g} mm."
+                    "parameterRange", name=message(LABELS[name]), min=allowed.min, max=allowed.max
                 )
         if self.flange_width <= self.blade_thickness:
-            raise CutterError("The flange must be wider than the blade is thick.")
+            raise CutterError("flangeTooNarrow")
 
 
-class CutterError(ValueError):
-    """No model can be made. The message is shown to the user."""
+class CutterError(UserError):
+    """No model can be made."""
 
 
 @dataclass
@@ -77,7 +79,7 @@ class Model:
     thumbnail: bytes
     width_mm: float  # of the cut piece, as in the drawing
     height_mm: float
-    warnings: list[str]
+    warnings: list[Message]
 
 
 def generate(
@@ -105,17 +107,17 @@ def _piece(points: Sequence[tuple[float, float]], mm_per_px: float) -> Polygon:
     """The piece that will be cut, in mm and in print position, centred on the origin."""
     drawn = np.asarray(points, float) * mm_per_px
     if len(drawn) < 3:
-        raise CutterError("The outline needs at least 3 points.")
+        raise CutterError("outlineTooFewPoints")
     # Image Y points down, so negating it gives the drawing as seen. Negating X mirrors it,
     # because the cutter is turned over before use.
     piece = Polygon(-drawn)
     if not piece.is_valid or piece.area < GRID:
-        raise CutterError("The outline crosses or touches itself. Correct it in the drawing.")
+        raise CutterError("outlineCrosses")
     left, bottom, right, top = piece.bounds
     piece = shapely.transform(piece, lambda p: p - [(left + right) / 2, (bottom + top) / 2])
     piece = shapely.set_precision(piece, GRID)
     if not isinstance(piece, Polygon) or piece.is_empty:
-        raise CutterError("Part of the outline is too thin. Correct it in the drawing.")
+        raise CutterError("outlineTooThin")
     return Polygon(piece.exterior)
 
 
@@ -141,7 +143,7 @@ def _extrude(shape: Polygon | MultiPolygon, height: float) -> Manifold:
 
 
 def _to_stl(solid: Manifold) -> bytes:
-    failure = CutterError("No solid model can be made from this outline. Try to simplify it.")
+    failure = CutterError("noSolidModel")
     if solid.is_empty() or len(solid.decompose()) != 1:
         raise failure
     mesh = solid.to_mesh()
@@ -158,26 +160,19 @@ def _to_stl(solid: Manifold) -> bytes:
 # --- Warnings ----------------------------------------------------------------------------------
 
 
-def _warnings(piece: Polygon, blade_outer: Polygon, blade: float) -> list[str]:
+def _warnings(piece: Polygon, blade_outer: Polygon, blade: float) -> list[Message]:
     warnings = []
     left, bottom, right, top = piece.bounds
     if max(right - left, top - bottom) < MIN_SIZE:
-        warnings.append(
-            f"The cut piece is smaller than {MIN_SIZE:g} mm. Check the size set in the drawing."
-        )
+        warnings.append(message("pieceSmall", size=MIN_SIZE))
     notches = blade_outer.buffer(-blade - ROUNDING).difference(piece)
     if blade_outer.interiors or _is_long(notches, blade):
-        warnings.append(
-            "The outline has a notch so narrow that the blade walls on its two sides merge."
-        )
+        warnings.append(message("notchNarrow"))
     radius = MIN_PART_WIDTH / 2
     core = piece.buffer(-radius)
     strips = piece.difference(core.buffer(radius + ROUNDING))
     if len(_polygons(core)) != 1 or _is_long(strips, radius):
-        warnings.append(
-            f"Part of the shape is narrower than {MIN_PART_WIDTH:g} mm, so the material may "
-            "get stuck or tear there."
-        )
+        warnings.append(message("partNarrow", width=MIN_PART_WIDTH))
     return warnings
 
 

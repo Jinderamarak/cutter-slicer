@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { api, ApiError, type Drawing, errorMessage, type Outline } from "./api";
 import { EditorCanvas, type SelectedPoint, type Tool } from "./EditorCanvas";
 import { useServerEvents } from "./events";
@@ -15,6 +16,7 @@ import {
 import { change, type History, redo, startHistory, undo } from "./history";
 import { formatMm, newCuttersHref } from "./links";
 import { Saver, type SaveState } from "./saver";
+import { serverText } from "./serverText";
 
 const MIN_CALIBRATION_PX = 20;
 
@@ -22,6 +24,7 @@ const MIN_CALIBRATION_PX = 20;
 const leaving = new Map<string, Promise<unknown>>();
 
 export function EditorPage({ id }: { id: string }) {
+  const { t } = useTranslation();
   const [drawing, setDrawing] = useState<Drawing | null>(null);
   const [image, setImage] = useState<HTMLImageElement | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -45,33 +48,22 @@ export function EditorPage({ id }: { id: string }) {
   if (drawing) return <Editor initial={drawing} image={image} />;
   return (
     <main className="library">
-      <a href="#/">← Drawings</a>
+      <a href="#/">← {t("editor.back")}</a>
       {error ? (
         <p className="error" role="alert">
           {error}
         </p>
       ) : (
-        <p className="quiet">Loading…</p>
+        <p className="quiet">{t("editor.loading")}</p>
       )}
     </main>
   );
 }
 
-const TOOLS: [Tool, string, string][] = [
-  ["select", "Select and edit", "Click an outline to select it, then drag its points. Drag a small dot between points to add one. Shift-click selects several; on a touch screen, just tap them."],
-  ["freehand", "Draw freehand", "Hold and draw. Finish near the start to close the outline."],
-  ["points", "Draw points", "Click to place points. Click the first point to close the outline, or double-click to leave it open."],
-  ["calibrate", "Set size", "Mark two points whose real distance you know. Zoom in for precision."],
-];
-
-const SAVE_TEXT: Record<SaveState, string> = {
-  saved: "Saved",
-  saving: "Saving…",
-  retrying: "Not saved. Trying again…",
-  conflict: "Not saved",
-};
+const TOOLS: Tool[] = ["select", "freehand", "points", "calibrate"];
 
 function Editor({ initial, image }: { initial: Drawing; image: HTMLImageElement | null }) {
+  const { t } = useTranslation();
   const id = initial.id;
   const [drawing, setDrawing] = useState(initial);
   const [history, setHistory] = useState<History<Outline[]>>(() => startHistory(initial.outlines));
@@ -153,7 +145,7 @@ function Editor({ initial, image }: { initial: Drawing; image: HTMLImageElement 
     setError(null);
     setStarting(true);
     try {
-      if (!(await saver.flush())) throw new Error("Your changes aren't saved yet. Try again soon.");
+      if (!(await saver.flush())) throw new Error(t("editor.notSavedYet"));
       const started = await api.detect(id);
       detectingRef.current = true;
       setDrawing(started);
@@ -211,7 +203,7 @@ function Editor({ initial, image }: { initial: Drawing; image: HTMLImageElement 
     if (await saver.flush()) {
       window.location.hash = newCuttersHref(id, selection);
     } else {
-      setError("Your changes aren't saved yet. Try again soon.");
+      setError(t("editor.notSavedYet"));
       setStarting(false);
     }
   }
@@ -275,10 +267,10 @@ function Editor({ initial, image }: { initial: Drawing; image: HTMLImageElement 
   return (
     <div className="editor">
       <header>
-        <a href="#/">← Drawings</a>
+        <a href="#/">← {t("editor.back")}</a>
         <h1>{drawing.name}</h1>
         <span className={saveState === "saved" ? "quiet" : "warn"} role="status">
-          {SAVE_TEXT[saveState]}
+          {t(`editor.save.${saveState}`)}
         </span>
       </header>
 
@@ -306,7 +298,7 @@ function Editor({ initial, image }: { initial: Drawing; image: HTMLImageElement 
         />
         {detecting && (
           <p className="busy" role="status">
-            Detecting lines…
+            {t("editor.detecting")}
           </p>
         )}
       </div>
@@ -314,11 +306,8 @@ function Editor({ initial, image }: { initial: Drawing; image: HTMLImageElement 
       <aside>
         {saveState === "conflict" && (
           <div className="error" role="alert">
-            <p>
-              This drawing was changed or deleted somewhere else, so your latest changes can't be
-              saved.
-            </p>
-            <button onClick={() => window.location.reload()}>Reload</button>
+            <p>{t("editor.conflict")}</p>
+            <button onClick={() => window.location.reload()}>{t("editor.reload")}</button>
           </div>
         )}
         {error && (
@@ -326,47 +315,49 @@ function Editor({ initial, image }: { initial: Drawing; image: HTMLImageElement 
             {error}
           </p>
         )}
-        {drawing.detection_state === "failed" && <p className="error">{drawing.detection_error}</p>}
+        {drawing.detection_state === "failed" && drawing.detection_error && (
+          <p className="error">{serverText(drawing.detection_error)}</p>
+        )}
         {drawing.detection_state === "done" && outlines.length === 0 && (
-          <p className="hint">No lines were found. You can draw the outline over the image.</p>
+          <p className="hint">{t("editor.noLines")}</p>
         )}
 
         <section>
-          <div className="tools" role="group" aria-label="Tools">
-            {TOOLS.map(([value, label]) => (
+          <div className="tools" role="group" aria-label={t("editor.tools")}>
+            {TOOLS.map((value) => (
               <button
                 key={value}
                 aria-pressed={tool === value}
                 disabled={locked}
                 onClick={() => chooseTool(value)}
               >
-                {label}
+                {t(`editor.tool.${value}.label`)}
               </button>
             ))}
           </div>
-          <p className="hint">{TOOLS.find(([value]) => value === tool)![2]}</p>
+          <p className="hint">{t(`editor.tool.${tool}.hint`)}</p>
           {tool === "points" && placed.length > 1 && (
-            <button onClick={finishPlacing}>Finish as open outline</button>
+            <button onClick={finishPlacing}>{t("editor.finishOpen")}</button>
           )}
           <div className="row">
             <button
               disabled={locked || !history.past.length}
               onClick={() => update(undo(history))}
             >
-              Undo
+              {t("editor.undo")}
             </button>
             <button
               disabled={locked || !history.future.length}
               onClick={() => update(redo(history))}
             >
-              Redo
+              {t("editor.redo")}
             </button>
           </div>
         </section>
 
         {tool === "calibrate" ? (
           <section>
-            <h2>Size</h2>
+            <h2>{t("editor.calibration.title")}</h2>
             <form
               onSubmit={(event) => {
                 event.preventDefault();
@@ -374,7 +365,7 @@ function Editor({ initial, image }: { initial: Drawing; image: HTMLImageElement 
               }}
             >
               <label>
-                Real distance between the points
+                {t("editor.calibration.distance")}
                 <span className="unit">
                   <input
                     inputMode="decimal"
@@ -384,42 +375,43 @@ function Editor({ initial, image }: { initial: Drawing; image: HTMLImageElement 
                   mm
                 </span>
               </label>
-              {tooClose && (
-                <p className="warn">The points are too close together. Place them further apart.</p>
-              )}
+              {tooClose && <p className="warn">{t("editor.calibration.tooClose")}</p>}
               <div className="row">
                 <button className="primary" disabled={!canCalibrate}>
-                  Set size
+                  {t("editor.calibration.submit")}
                 </button>
                 <button type="button" disabled={!a} onClick={() => setCalibration([])}>
-                  Place again
+                  {t("editor.calibration.placeAgain")}
                 </button>
               </div>
             </form>
             <p className="hint">
               {!a
-                ? "Click the first point."
+                ? t("editor.calibration.first")
                 : !b
-                  ? "Click the second point."
-                  : "Drag a point to adjust it. The size applies to the whole drawing."}
+                  ? t("editor.calibration.second")
+                  : t("editor.calibration.adjust")}
             </p>
           </section>
         ) : (
           <section>
-            <h2>Selection</h2>
+            <h2>{t("editor.selection.title")}</h2>
             {selected.length === 0 && (
               <p className="hint">
                 {outlines.length === 0
-                  ? "No outlines."
-                  : `Nothing selected. ${closedCount} closed, ${outlines.length - closedCount} open.`}
+                  ? t("editor.selection.noOutlines")
+                  : t("editor.selection.nothing", {
+                      closed: closedCount,
+                      open: outlines.length - closedCount,
+                    })}
               </p>
             )}
-            {selected.length > 1 && <p>{selected.length} outlines</p>}
+            {selected.length > 1 && (
+              <p>{t("editor.selection.count", { count: selected.length })}</p>
+            )}
             {single && <OutlineInfo outline={single} mmPerPx={drawing.mm_per_px} />}
             {selected.length > 1 && usable.length < selected.length && (
-              <p className="warn">
-                Only closed outlines that don't cross themselves can become cutters.
-              </p>
+              <p className="warn">{t("editor.selection.someUnusable")}</p>
             )}
             {selected.length > 0 && (
               <button
@@ -427,11 +419,11 @@ function Editor({ initial, image }: { initial: Drawing; image: HTMLImageElement 
                 disabled={locked || !canMake}
                 onClick={() => void makeCutters()}
               >
-                {selected.length > 1 ? `Make ${selected.length} cutters` : "Make cutter"}
+                {t("editor.selection.make", { count: selected.length })}
               </button>
             )}
             {usable.length > 0 && drawing.mm_per_px === null && (
-              <p className="warn">Set the size of the drawing first.</p>
+              <p className="warn">{t("editor.selection.setSizeFirst")}</p>
             )}
             {selected.length > 0 && (
               <div className="row">
@@ -440,21 +432,21 @@ function Editor({ initial, image }: { initial: Drawing; image: HTMLImageElement 
                     disabled={locked || !canClose(single)}
                     onClick={() => replace(closeOutline(single))}
                   >
-                    Close
+                    {t("editor.selection.close")}
                   </button>
                 )}
                 {canJoin && (
                   <button disabled={locked} onClick={join}>
-                    Join
+                    {t("editor.selection.join")}
                   </button>
                 )}
                 {point && (
                   <button disabled={locked || !canDeletePoint} onClick={deletePoint}>
-                    Delete point
+                    {t("editor.selection.deletePoint")}
                   </button>
                 )}
                 <button disabled={locked} onClick={deleteSelected}>
-                  {selected.length > 1 ? "Delete outlines" : "Delete outline"}
+                  {t("editor.selection.delete", { count: selected.length })}
                 </button>
               </div>
             )}
@@ -462,20 +454,24 @@ function Editor({ initial, image }: { initial: Drawing; image: HTMLImageElement 
         )}
 
         <section>
-          <h2>Drawing</h2>
+          <h2>{t("editor.drawing.title")}</h2>
           <p>
             {drawing.mm_per_px === null ? (
-              <span className="warn">Size not set. Use “Set size” before making a cutter.</span>
+              <span className="warn">{t("editor.drawing.sizeNotSet")}</span>
             ) : (
-              <>
-                Whole image: {formatMm(drawing.width * drawing.mm_per_px)} ×{" "}
-                {formatMm(drawing.height * drawing.mm_per_px)} mm
-                {drawing.source === "scan" && !drawing.calibration && ", as scanned"}
-              </>
+              t(
+                drawing.source === "scan" && !drawing.calibration
+                  ? "editor.drawing.sizeScanned"
+                  : "editor.drawing.size",
+                {
+                  width: formatMm(drawing.width * drawing.mm_per_px),
+                  height: formatMm(drawing.height * drawing.mm_per_px),
+                },
+              )
             )}
           </p>
           <label>
-            Image visibility
+            {t("editor.drawing.visibility")}
             <input
               type="range"
               min={0}
@@ -486,15 +482,15 @@ function Editor({ initial, image }: { initial: Drawing; image: HTMLImageElement 
             />
           </label>
           <button disabled={locked} onClick={() => void detectAgain()}>
-            Detect lines again
+            {t("editor.drawing.detectAgain")}
           </button>
-          <p className="hint">Keeps the outlines you have drawn or edited.</p>
+          <p className="hint">{t("editor.drawing.detectAgainHint")}</p>
         </section>
 
         <ul className="legend">
-          <li className="closed">Closed</li>
-          <li className="open">Open</li>
-          <li className="invalid">Crosses itself</li>
+          <li className="closed">{t("editor.legend.closed")}</li>
+          <li className="open">{t("editor.legend.open")}</li>
+          <li className="invalid">{t("editor.legend.invalid")}</li>
         </ul>
       </aside>
     </div>
@@ -502,26 +498,24 @@ function Editor({ initial, image }: { initial: Drawing; image: HTMLImageElement 
 }
 
 function OutlineInfo({ outline, mmPerPx }: { outline: Outline; mmPerPx: number | null }) {
+  const { t } = useTranslation();
   const { width, height } = size(outline.points);
   return (
     <>
       {mmPerPx !== null && (
         <p className="size">
-          {formatMm(width * mmPerPx)} × {formatMm(height * mmPerPx)} mm
+          {t("common.sizeMm", {
+            width: formatMm(width * mmPerPx),
+            height: formatMm(height * mmPerPx),
+          })}
         </p>
       )}
       {!outline.closed ? (
-        <p className="warn">
-          This outline is open, so it can't become a cutter. Close it to join its two ends with a
-          straight line.
-        </p>
+        <p className="warn">{t("editor.outline.open")}</p>
       ) : selfCrossings(outline).length ? (
-        <p className="warn">
-          This outline crosses itself at the marked places, so it can't become a cutter. Move or
-          delete points to fix it.
-        </p>
+        <p className="warn">{t("editor.outline.crossing")}</p>
       ) : (
-        <p className="hint">Closed.</p>
+        <p className="hint">{t("editor.outline.closed")}</p>
       )}
     </>
   );

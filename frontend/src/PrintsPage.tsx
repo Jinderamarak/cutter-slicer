@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { api, errorMessage, type Print, type PrinterStatus } from "./api";
 import { Details } from "./Details";
 import { useServerEvents } from "./events";
+import { formatLocale } from "./i18n";
 import { cutterHref, formatDuration } from "./links";
 import { Navigation } from "./Navigation";
+import { serverText } from "./serverText";
 
 const isActive = (print: Print) => print.finished === null;
 
 export function PrintsPage() {
+  const { t } = useTranslation();
   const [prints, setPrints] = useState<Print[] | null>(null);
   const [printer, setPrinter] = useState<PrinterStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -25,7 +29,7 @@ export function PrintsPage() {
   }, [idle]);
 
   async function cancel(print: Print) {
-    if (!window.confirm(`Cancel the print of "${print.cutter_name}"? It can't be continued.`))
+    if (!window.confirm(t("prints.cancelConfirm", { name: print.cutter_name })))
       return;
     setError(null);
     try {
@@ -40,7 +44,7 @@ export function PrintsPage() {
   return (
     <main className="library">
       <Navigation current="prints" />
-      <h1>Prints</h1>
+      <h1>{t("prints.title")}</h1>
       {error && (
         <p className="error" role="alert">
           {error}
@@ -50,7 +54,7 @@ export function PrintsPage() {
       {idle && printer && <PrinterLine printer={printer} />}
       {history && history.length > 0 && (
         <section>
-          <h2>Earlier prints</h2>
+          <h2>{t("prints.earlier")}</h2>
           <ul className="prints">
             {history.map((print) => (
               <PastPrint key={print.id} print={print} />
@@ -63,23 +67,20 @@ export function PrintsPage() {
 }
 
 function PrinterLine({ printer }: { printer: PrinterStatus }) {
+  const { t } = useTranslation();
   if (!printer.configured)
-    return (
-      <p className="quiet">
-        Printing isn't set up. Set OCTOPRINT_URL and OCTOPRINT_API_KEY on the server. You can still
-        slice cutters and download the G-code.
-      </p>
-    );
+    return <p className="quiet">{t("prints.notConfigured")}</p>;
   if (!printer.ready)
     return (
       <div className="warning">
-        {printer.message}
+        {printer.message && serverText(printer.message)}
         <Details text={printer.details} />
       </div>
     );
   return (
     <div className="quiet">
-      {printer.message ?? "The printer is ready."} Open a <a href="#/cutters">cutter</a> to print it.
+      {printer.message ? serverText(printer.message) : t("prints.ready")}{" "}
+      <Trans i18nKey="prints.openCutter" components={{ a: <a href="#/cutters" /> }} />
       <Details text={printer.details} />
     </div>
   );
@@ -93,64 +94,79 @@ function CutterName({ print }: { print: Print }) {
   );
 }
 
-function title(print: Print): string {
-  if (print.cancelling) return "Cancelling…";
-  if (print.state === "slicing") return "Slicing…";
-  if (print.state === "uploading") return "Sending to the printer…";
-  return print.paused ? "Paused" : "Printing";
+function titleKey(print: Print) {
+  if (print.cancelling) return "prints.cancelling";
+  if (print.state === "slicing") return "prints.slicing";
+  if (print.state === "uploading") return "prints.uploading";
+  return print.paused ? "prints.paused" : "prints.printing";
 }
 
 function ActivePrint({ print, onCancel }: { print: Print; onCancel: () => void }) {
+  const { t } = useTranslation();
   const times = [
-    print.elapsed_seconds !== null && `${formatDuration(print.elapsed_seconds)} so far`,
-    print.remaining_seconds !== null && `about ${formatDuration(print.remaining_seconds)} left`,
+    print.elapsed_seconds !== null &&
+      t("prints.elapsed", { duration: formatDuration(print.elapsed_seconds) }),
+    print.remaining_seconds !== null &&
+      t("prints.remaining", { duration: formatDuration(print.remaining_seconds) }),
   ].filter(Boolean);
   return (
     <section className="panel">
       <h2>
-        <CutterName print={print} /> <span className="badge">{title(print)}</span>
+        <CutterName print={print} /> <span className="badge">{t(titleKey(print))}</span>
       </h2>
       {print.state === "printing" && (
         <p className="percent">
-          {print.percent === null ? "Progress unknown" : `${Math.floor(print.percent)} %`}
+          {print.percent === null
+            ? t("prints.progressUnknown")
+            : t("prints.percent", { percent: Math.floor(print.percent) })}
         </p>
       )}
       {/* Without a value, the bar shows that something is going on */}
-      <progress aria-label="Progress" max={100} value={print.percent ?? undefined} />
+      <progress aria-label={t("prints.progress")} max={100} value={print.percent ?? undefined} />
       {times.length > 0 && <p className="quiet">{times.join(" · ")}</p>}
       {print.connection_problem && (
         <p className="warning">
-          {print.connection_problem} The printer is probably still working.
+          {serverText(print.connection_problem)} {t("prints.probablyWorking")}{" "}
           {print.progress_updated &&
-            ` Last news at ${new Date(print.progress_updated).toLocaleTimeString()}.`}
+            t("prints.lastNews", {
+              time: new Date(print.progress_updated).toLocaleTimeString(formatLocale()),
+            })}
         </p>
       )}
-      <p className="quiet">Profile {print.profile_name}</p>
+      <p className="quiet">{t("prints.profile", { name: print.profile_name })}</p>
       <div className="row">
         <button disabled={print.cancelling} onClick={onCancel}>
-          Cancel print
+          {t("prints.cancel")}
         </button>
       </div>
     </section>
   );
 }
 
-const ENDINGS = { done: "Finished", failed: "Failed", cancelled: "Cancelled" } as const;
+/** A print that has finished is in one of these states. */
+type Ending = "done" | "failed" | "cancelled";
 
 function PastPrint({ print }: { print: Print }) {
-  const ending = ENDINGS[print.state as keyof typeof ENDINGS];
+  const { t } = useTranslation();
+  const ending = print.state as Ending;
   return (
     <li>
       <strong>
         <CutterName print={print} />
       </strong>
       <span className="quiet">
-        {ending}
-        {print.print_seconds !== null && ` in ${formatDuration(print.print_seconds)}`} ·{" "}
-        {new Date(print.created).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })} ·
-        profile {print.profile_name}
+        {[
+          print.print_seconds === null
+            ? t(`prints.ended.${ending}`)
+            : t(`prints.endedIn.${ending}`, { duration: formatDuration(print.print_seconds) }),
+          new Date(print.created).toLocaleString(formatLocale(), {
+            dateStyle: "medium",
+            timeStyle: "short",
+          }),
+          t("prints.withProfile", { name: print.profile_name }),
+        ].join(" · ")}
       </span>
-      {print.error && <p className="error">{print.error}</p>}
+      {print.error && <p className="error">{serverText(print.error)}</p>}
       <Details text={print.error_details} />
     </li>
   );

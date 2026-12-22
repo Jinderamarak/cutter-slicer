@@ -133,10 +133,10 @@ def test_not_ready(client, octoprint, cutter, profile, problem, message):
     set_up(octoprint, problem)
     status = client.get("/api/printer").json()
     assert not status["ready"]
-    assert message in status["message"]
+    assert message in status["message"]["text"]
     response = start(client, cutter, profile)
     assert response.status_code == 409
-    assert message in response.json()["detail"]
+    assert message in response.json()["detail"]["text"]
     assert client.get("/api/prints").json() == []
     assert client.get(f"/api/cutters/{cutter}/slices").json() == []
 
@@ -150,7 +150,7 @@ def test_wrong_key_and_address(settings):
     ]:
         with TestClient(create_app(dataclasses.replace(settings, **changes))) as client:
             response = client.get("/api/printer")
-            assert message in response.json()["message"]
+            assert message in response.json()["message"]["text"]
             assert "wrong" not in response.text
 
 
@@ -186,7 +186,7 @@ def test_without_octoprint(settings, cutter, profile):
 def test_one_print_at_a_time(client, printing, cutter, profile):
     response = start(client, cutter, profile)
     assert response.status_code == 409
-    assert "Another print" in response.json()["detail"]
+    assert "Another print" in response.json()["detail"]["text"]
 
 
 def test_missing_things(client, cutter, profile):
@@ -199,7 +199,7 @@ def test_missing_things(client, cutter, profile):
 def test_slicing_fails(client, octoprint, cutter, profile, slicer_behaviour):
     slicer_behaviour.write_text("message")
     result = wait_for(client, start(client, cutter, profile).json()["id"], "failed")
-    assert "Something is wrong with the settings" in result["error"]
+    assert "Something is wrong with the settings" in result["error"]["text"]
     assert octoprint.uploads == {}
 
 
@@ -209,7 +209,7 @@ def test_printer_taken_while_slicing(client, octoprint, cutter, profile, slicer_
     set_up(octoprint, "busy")
     slicer_behaviour.write_text("work")
     result = wait_for(client, print_id, "failed")
-    assert "busy" in result["error"]
+    assert "busy" in result["error"]["text"]
     assert octoprint.uploads == {}
     # The G-code is ready for the next attempt
     (slice_,) = client.get(f"/api/cutters/{cutter}/slices").json()
@@ -219,7 +219,7 @@ def test_printer_taken_while_slicing(client, octoprint, cutter, profile, slicer_
 def test_octoprint_doesnt_start_it(client, octoprint, cutter, profile):
     octoprint.refuse_print = True
     result = wait_for(client, start(client, cutter, profile).json()["id"], "failed")
-    assert "didn't start the print" in result["error"]
+    assert "didn't start the print" in result["error"]["text"]
 
 
 @pytest.mark.parametrize(("moment", "state"), [("before", "failed"), ("after", "printing")])
@@ -227,7 +227,7 @@ def test_connection_breaks_during_upload(client, octoprint, cutter, profile, mom
     octoprint.break_upload = moment
     result = wait_for(client, start(client, cutter, profile).json()["id"], state)
     if state == "failed":
-        assert "Check the printer" in result["error"]
+        assert "Check the printer" in result["error"]["text"]
 
 
 # --- When the printer is off ---
@@ -237,7 +237,7 @@ def test_a_printer_that_is_off_is_ready(client, octoprint):
     octoprint.connected = False
     status = client.get("/api/printer").json()
     assert status["ready"]
-    assert "off or disconnected" in status["message"]
+    assert "off or disconnected" in status["message"]["text"]
     assert status["details"] == "Offline after error"
 
 
@@ -257,7 +257,7 @@ def test_the_printer_stays_off(client, octoprint, cutter, profile, monkeypatch):
     monkeypatch.setattr(prints, "CONNECT_SECONDS", 0.2)
     octoprint.connected = False
     result = wait_for(client, start(client, cutter, profile).json()["id"], "failed")
-    assert "didn't connect" in result["error"]
+    assert "didn't connect" in result["error"]["text"]
     assert result["error_details"] == "Offline after error"
 
 
@@ -283,7 +283,7 @@ def test_cancel_while_the_printer_turns_on(client, octoprint, turning_on):
 def test_printer_taken_while_it_turns_on(client, octoprint, turning_on):
     octoprint.current, octoprint.state = "other.gcode", "printing"
     octoprint.connected = True
-    assert "busy" in wait_for(client, turning_on, "failed")["error"]
+    assert "busy" in wait_for(client, turning_on, "failed")["error"]["text"]
     assert octoprint.starts == 0
 
 
@@ -367,14 +367,14 @@ def test_printer_error_is_explained(client, octoprint, printing):
     octoprint.connected = False
     octoprint.down = False
     result = wait_for(client, printing, "failed")
-    assert "problem with the printer" in result["error"]
+    assert "problem with the printer" in result["error"]["text"]
     assert result["error_details"] == "Offline after error"
 
 
 def test_no_trace_of_the_print(client, octoprint, printing):
     octoprint.end(success=False, record=False)
     octoprint.current = None
-    assert "Outcome unknown" in wait_for(client, printing, "failed")["error"]
+    assert "Outcome unknown" in wait_for(client, printing, "failed")["error"]["text"]
 
 
 def test_octoprint_goes_away_and_returns(client, octoprint, printing):
@@ -417,7 +417,7 @@ def test_restart_while_slicing(settings, client, octoprint, cutter, profile, sli
     slicer_behaviour.write_text("wait")
     print_id = start(client, cutter, profile).json()["id"]
     with restarted(settings, client) as again:
-        assert "restarted" in wait_for(again, print_id, "failed")["error"]
+        assert "restarted" in wait_for(again, print_id, "failed")["error"]["text"]
     slicer_behaviour.write_text("work")
     client.__enter__()
 

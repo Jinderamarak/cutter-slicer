@@ -18,6 +18,7 @@ from datetime import datetime
 from .db import Database
 from .drawings import Conflict, NotFound, now
 from .events import EventHub
+from .messages import Message, message
 from .octoprint import FOLDER, OctoPrint, OctoPrintError, UnclearStart
 from .schemas import Print, PrinterStatus
 from .slices import Slices
@@ -54,7 +55,7 @@ class Progress:
     paused: bool = False
     updated: str | None = None
     # Why there is no news from OctoPrint
-    problem: str | None = None
+    problem: Message | None = None
 
 
 class Stopped(Exception):
@@ -78,11 +79,9 @@ class Prints:
             rows = con.execute(f"SELECT id, state FROM prints WHERE state IN {ACTIVE}").fetchall()
         for row in rows:
             if row["state"] == "slicing":
-                self._finish(row["id"], "failed", "The server was restarted while slicing.")
+                self._finish(row["id"], "failed", message("printRestarted"))
             elif self.octoprint is None:
-                self._finish(
-                    row["id"], "failed", "OctoPrint isn't set up any more. Outcome unknown."
-                )
+                self._finish(row["id"], "failed", message("octoprintRemoved"))
             else:
                 self.jobs.submit(self._run, row["id"], resumed=row["state"])
 
@@ -103,13 +102,13 @@ class Prints:
             printer = self.octoprint.check_ready()
         except OctoPrintError as error:
             return PrinterStatus(
-                configured=True, ready=False, message=str(error), details=error.details
+                configured=True, ready=False, message=error.message, details=error.details
             )
         if not printer.connected:
             return PrinterStatus(
                 configured=True,
                 ready=True,
-                message="The printer is off or disconnected. OctoPrint will try to turn it on.",
+                message=message("printerOff"),
                 details=printer.text or None,
             )
         return PrinterStatus(configured=True, ready=True, message=None, details=None)
@@ -127,15 +126,15 @@ class Prints:
 
     def create(self, cutter_id: str, profile_id: str) -> Print:
         if self.octoprint is None:
-            raise Conflict("OctoPrint isn't set up on the server.")
+            raise Conflict("octoprintNotSetUp")
         with self.lock:
             with self.db.connect() as con:
                 if con.execute(f"SELECT 1 FROM prints WHERE state IN {ACTIVE}").fetchone():
-                    raise Conflict("Another print is still running.")
+                    raise Conflict("printRunning")
             try:
                 self.octoprint.check_ready()
             except OctoPrintError as error:
-                raise Conflict(str(error)) from error
+                raise Conflict(error.message) from error
             slice_ = self.slices.create(cutter_id, profile_id)
             print_id = str(uuid.uuid4())
             with self.db.transaction() as con:
@@ -164,7 +163,7 @@ class Prints:
                 (print_id,),
             ).rowcount
         if not changed:
-            raise Conflict("This print has already ended.")
+            raise Conflict("printEnded")
         self._wake.set()
         self._changed(print_id)
         return self.get(print_id)
@@ -184,13 +183,13 @@ class Prints:
         except Stopped:
             pass
         except OctoPrintError as error:
-            self._finish(print_id, "failed", str(error), error.details)
+            self._finish(print_id, "failed", error.message, error.details)
         except Exception as error:
             log.exception("Print %s failed", print_id)
             self._finish(
                 print_id,
                 "failed",
-                "A problem on the server interrupted this. Check the printer.",
+                message("printInterrupted"),
                 f"{type(error).__name__}: {error}",
             )
         finally:
@@ -222,11 +221,7 @@ class Prints:
         try:
             if not self.octoprint.print_file(self.slices.gcode(slice_id)[1], path):
                 if printer.connected:
-                    raise OctoPrintError(
-                        "OctoPrint received the file but didn't start the print. The printer may"
-                        " have become busy or disconnected, or the API key may not be allowed to"
-                        " print."
-                    )
+                    raise OctoPrintError("printNotStarted")
                 if not self._start_when_connected(print_id, path):
                     self._finish(print_id, "cancelled")
                     return False
@@ -248,15 +243,14 @@ class Prints:
             if printer and printer.busy:
                 if ours:
                     return True
-                raise OctoPrintError("The printer is busy with another print.")
+                raise OctoPrintError("printerBusy")
             if self._cancel_requested(print_id):
                 return False
             if printer and printer.connected and self.octoprint.start_file(path):
                 return True
             if time.monotonic() >= deadline:
                 raise OctoPrintError(
-                    "The printer didn't connect to OctoPrint. Check that it has power, and that"
-                    " PSU Control turns it on for uploads.",
+                    "printerDidNotConnect",
                     details or None,
                 )
             self._wait(POLL_SECONDS)
@@ -272,7 +266,7 @@ class Prints:
                     return True
                 attempts += 1
             except OctoPrintError as error:
-                self._report(print_id, Progress(problem=str(error)))
+                self._report(print_id, Progress(problem=error.message))
             self._wait(POLL_SECONDS)
             waited += POLL_SECONDS
         if self._cancel_requested(print_id) and attempts == UNKNOWN_POLLS:
@@ -281,8 +275,7 @@ class Prints:
             self._finish(
                 print_id,
                 "failed",
-                "Sending the print to OctoPrint was interrupted, and it doesn't seem to have"
-                " started. Check the printer.",
+                message("printUnclear"),
             )
         return False
 
@@ -310,11 +303,11 @@ class Prints:
                     # The record can be a moment late, and so can the start of the print
                     unknown += 1
                     if unknown >= UNKNOWN_POLLS:
-                        self._finish(print_id, "failed", "Outcome unknown. Check the printer.")
+                        self._finish(print_id, "failed", message("printUnknown"))
                         return
             except OctoPrintError as error:
                 # The printer is probably still working
-                progress = Progress(updated=progress.updated, problem=str(error))
+                progress = Progress(updated=progress.updated, problem=error.message)
             self._report(print_id, progress)
             self._wait(POLL_SECONDS)
 
@@ -328,7 +321,7 @@ class Prints:
             self._finish(
                 print_id,
                 "failed",
-                "The print stopped because of a problem with the printer or its connection.",
+                message("printStopped"),
                 printer.text or None,
             )
 
@@ -356,7 +349,7 @@ class Prints:
         self,
         print_id: str,
         state: str,
-        error: str | None = None,
+        error: Message | None = None,
         details: str | None = None,
         seconds: float | None = None,
     ) -> None:
@@ -364,7 +357,7 @@ class Prints:
             con.execute(
                 "UPDATE prints SET state = ?, error = ?, error_details = ?, print_seconds = ?,"
                 " finished = ? WHERE id = ?",
-                (state, error, details, seconds, now(), print_id),
+                (state, error and error.model_dump_json(), details, seconds, now(), print_id),
             )
         self.progress.pop(print_id, None)
         if state == "failed":

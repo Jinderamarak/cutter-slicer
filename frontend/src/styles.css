@@ -109,7 +109,13 @@ button[aria-pressed="true"] {
 }
 nav {
   display: flex;
-  gap: 1.25rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+}
+nav select {
+  width: auto;
+  margin-left: auto;
 }
 nav a {
   padding: 0.25rem 0;

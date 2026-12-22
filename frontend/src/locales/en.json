@@ -1,0 +1,277 @@
+{
+  "common": {
+    "rename": "Rename",
+    "delete": "Delete",
+    "name": "Name",
+    "saving": "Saving…",
+    "sizeMm": "{{width}} × {{height}} mm",
+    "technicalDetails": "Technical details"
+  },
+  "errors": {
+    "unreachable": "The server can't be reached.",
+    "status": "Something went wrong (error {{status}}).",
+    "unknown": "Something went wrong."
+  },
+  "duration": {
+    "seconds": "{{seconds}} s",
+    "minutes": "{{minutes}} min",
+    "hours": "{{hours}} h {{minutes}} min"
+  },
+  "navigation": {
+    "drawings": "Drawings",
+    "cutters": "Cutters",
+    "prints": "Prints",
+    "profiles": "Profiles",
+    "language": "Language"
+  },
+  "drawings": {
+    "title": "Drawings",
+    "new": "New drawing",
+    "instructions": "Use a thin dark pen on plain white paper, and scan it or photograph it straight from above. JPEG or PNG, up to 25 MB.",
+    "scanInstructions": "To scan, lay the paper face down on the scanner's glass. The size is set for you.",
+    "upload": "Upload image",
+    "uploading": "Uploading…",
+    "file": "Image of a drawing",
+    "empty": "No drawings yet.",
+    "detecting": "Detecting lines…",
+    "sizeNotSet": "Size not set",
+    "renamePrompt": "Name of the drawing",
+    "deleteConfirm": "Delete \"{{name}}\" and its outlines? This can't be undone."
+  },
+  "scanning": {
+    "scan": "Scan",
+    "scanning": "Scanning…",
+    "progress": "Scan progress",
+    "running": "Scanning.",
+    "waiting": "Waiting for the scanner…",
+    "timeLeft": "About {{seconds}} s left (estimate)",
+    "almostDone": "Almost done…",
+    "failed": "The scan failed.",
+    "uploadInstead": "You can also upload an image."
+  },
+  "editor": {
+    "back": "Drawings",
+    "loading": "Loading…",
+    "canvas": "Outline editor",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "zoomFit": "Fit",
+    "save": {
+      "saved": "Saved",
+      "saving": "Saving…",
+      "retrying": "Not saved. Trying again…",
+      "conflict": "Not saved"
+    },
+    "notSavedYet": "Your changes aren't saved yet. Try again soon.",
+    "conflict": "This drawing was changed or deleted somewhere else, so your latest changes can't be saved.",
+    "reload": "Reload",
+    "detecting": "Detecting lines…",
+    "noLines": "No lines were found. You can draw the outline over the image.",
+    "tools": "Tools",
+    "tool": {
+      "select": {
+        "label": "Select and edit",
+        "hint": "Click an outline to select it, then drag its points. Drag a small dot between points to add one. Shift-click selects several; on a touch screen, just tap them."
+      },
+      "freehand": {
+        "label": "Draw freehand",
+        "hint": "Hold and draw. Finish near the start to close the outline."
+      },
+      "points": {
+        "label": "Draw points",
+        "hint": "Click to place points. Click the first point to close the outline, or double-click to leave it open."
+      },
+      "calibrate": {
+        "label": "Set size",
+        "hint": "Mark two points whose real distance you know. Zoom in for precision."
+      }
+    },
+    "finishOpen": "Finish as open outline",
+    "undo": "Undo",
+    "redo": "Redo",
+    "calibration": {
+      "title": "Size",
+      "distance": "Real distance between the points",
+      "tooClose": "The points are too close together. Place them further apart.",
+      "submit": "Set size",
+      "placeAgain": "Place again",
+      "first": "Click the first point.",
+      "second": "Click the second point.",
+      "adjust": "Drag a point to adjust it. The size applies to the whole drawing."
+    },
+    "selection": {
+      "title": "Selection",
+      "noOutlines": "No outlines.",
+      "nothing": "Nothing selected. {{closed}} closed, {{open}} open.",
+      "count_one": "{{count}} outline",
+      "count_other": "{{count}} outlines",
+      "someUnusable": "Only closed outlines that don't cross themselves can become cutters.",
+      "make_one": "Make cutter",
+      "make_other": "Make {{count}} cutters",
+      "setSizeFirst": "Set the size of the drawing first.",
+      "close": "Close",
+      "join": "Join",
+      "deletePoint": "Delete point",
+      "delete_one": "Delete outline",
+      "delete_other": "Delete outlines"
+    },
+    "outline": {
+      "open": "This outline is open, so it can't become a cutter. Close it to join its two ends with a straight line.",
+      "crossing": "This outline crosses itself at the marked places, so it can't become a cutter. Move or delete points to fix it.",
+      "closed": "Closed."
+    },
+    "drawing": {
+      "title": "Drawing",
+      "sizeNotSet": "Size not set. Use “Set size” before making a cutter.",
+      "size": "Whole image: {{width}} × {{height}} mm",
+      "sizeScanned": "Whole image: {{width}} × {{height}} mm, as scanned",
+      "visibility": "Image visibility",
+      "detectAgain": "Detect lines again",
+      "detectAgainHint": "Keeps the outlines you have drawn or edited."
+    },
+    "legend": {
+      "closed": "Closed",
+      "open": "Open",
+      "invalid": "Crosses itself"
+    }
+  },
+  "cutters": {
+    "title": "Cutters",
+    "empty": "No cutters yet. Open a <a>drawing</a>, select a closed outline and press “Make cutter”."
+  },
+  "cutter": {
+    "back": "Cutters",
+    "notSaved": "Parameters not saved",
+    "makingModel": "Making the model…",
+    "sizeHint": "Size of the cut piece",
+    "downloadStl": "Download STL",
+    "saveChanges": "Save changes",
+    "discard": "Discard",
+    "drawing": "Drawing",
+    "drawingHint": "This cutter has its own copy of the outline. To change the shape or size, edit the drawing and make a new cutter.",
+    "openDrawing": "Open the drawing",
+    "renamePrompt": "Name of the cutter",
+    "deleteConfirm": "Delete the cutter \"{{name}}\"? This can't be undone."
+  },
+  "newCutters": {
+    "back": "Drawing",
+    "title_one": "New cutter",
+    "title_other": "{{count}} new cutters",
+    "gone": "These outlines aren't in the drawing any more. Go back and select again.",
+    "list": "Cutters",
+    "noName": "No name",
+    "leaveOut": "Leave out {{name}}",
+    "sharedParameters_one": "Used for {{count}} cutter. You can change it later.",
+    "sharedParameters_other": "Used for all {{count}} cutters. You can change each one later.",
+    "save_one": "Save to library",
+    "save_other": "Save {{count}} cutters"
+  },
+  "parameters": {
+    "title": "Parameters",
+    "reset": "Reset",
+    "range": "Enter {{min}} to {{max}} mm.",
+    "blade_thickness": {
+      "label": "Blade thickness",
+      "hint": "Thinner cuts more cleanly",
+      "reset": "Reset blade thickness to {{value}} mm"
+    },
+    "total_height": {
+      "label": "Total height",
+      "hint": "Including the flange",
+      "reset": "Reset total height to {{value}} mm"
+    },
+    "flange_width": {
+      "label": "Flange width",
+      "hint": "The rim you press on, from the inside of the blade",
+      "reset": "Reset flange width to {{value}} mm"
+    },
+    "flange_height": {
+      "label": "Flange height",
+      "reset": "Reset flange height to {{value}} mm"
+    }
+  },
+  "model": {
+    "labelUsed": "3D model, as used, blade down",
+    "labelPrinted": "3D model, as printed, blade up",
+    "unsupported": "This browser can't show 3D models.",
+    "used": "As used",
+    "printed": "As printed",
+    "resetView": "Reset view"
+  },
+  "slicing": {
+    "title": "Print",
+    "noProfiles": "Upload a PrusaSlicer <a>profile</a> first.",
+    "profile": "Profile",
+    "download": "Download G-code",
+    "slice": "Slice",
+    "sliceAgain": "Slice again",
+    "slicing": "Slicing…",
+    "printTime": "Estimated print time",
+    "grams": "{{value}} g",
+    "metres": "{{value}} m",
+    "filament": "{{amount}} of filament"
+  },
+  "printing": {
+    "showPrints": "Show prints",
+    "bedClear": "The printer's bed is clear",
+    "print": "Print",
+    "starting": "Starting…"
+  },
+  "prints": {
+    "title": "Prints",
+    "earlier": "Earlier prints",
+    "cancelConfirm": "Cancel the print of \"{{name}}\"? It can't be continued.",
+    "notConfigured": "Printing isn't set up. Set OCTOPRINT_URL and OCTOPRINT_API_KEY on the server. You can still slice cutters and download the G-code.",
+    "ready": "The printer is ready.",
+    "openCutter": "Open a <a>cutter</a> to print it.",
+    "cancelling": "Cancelling…",
+    "slicing": "Slicing…",
+    "uploading": "Sending to the printer…",
+    "paused": "Paused",
+    "printing": "Printing",
+    "elapsed": "{{duration}} so far",
+    "remaining": "about {{duration}} left",
+    "progress": "Progress",
+    "progressUnknown": "Progress unknown",
+    "percent": "{{percent}} %",
+    "probablyWorking": "The printer is probably still working.",
+    "lastNews": "Last news at {{time}}.",
+    "profile": "Profile {{name}}",
+    "cancel": "Cancel print",
+    "ended": {
+      "done": "Finished",
+      "failed": "Failed",
+      "cancelled": "Cancelled"
+    },
+    "endedIn": {
+      "done": "Finished in {{duration}}",
+      "failed": "Failed in {{duration}}",
+      "cancelled": "Cancelled in {{duration}}"
+    },
+    "withProfile": "profile {{name}}"
+  },
+  "profiles": {
+    "title": "Profiles",
+    "slicerVersion": "The server slices with PrusaSlicer {{version}}.",
+    "noSlicer": "PrusaSlicer isn't available on the server, so nothing can be sliced.",
+    "empty": "No profiles yet.",
+    "default": "Default",
+    "bed": "Bed {{width}} × {{depth}} mm",
+    "fromVersion": "from PrusaSlicer {{version}}",
+    "uploaded": "uploaded {{date}}",
+    "replaced": "replaced {{date}}",
+    "makeDefault": "Make default",
+    "replace": "Replace",
+    "working": "Working…",
+    "replaceFile": "New config for {{name}}",
+    "renamePrompt": "Name of the profile",
+    "deleteConfirm": "Delete the profile \"{{name}}\" and the G-code made with it? This can't be undone.",
+    "new": "New profile",
+    "instructions": "In PrusaSlicer, select the printer, filament and print settings. Then use <strong>File → Export → Export Config</strong> and choose that file here.",
+    "checking": "Checking with a test slice…",
+    "save": "Save profile",
+    "chooseFile": "Choose file",
+    "chooseAnother": "Choose another file",
+    "file": "PrusaSlicer config"
+  }
+}

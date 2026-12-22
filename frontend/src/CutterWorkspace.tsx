@@ -1,6 +1,8 @@
 import { lazy, type ReactNode, Suspense } from "react";
+import { useTranslation } from "react-i18next";
 import type { Preview } from "./api";
 import { formatMm } from "./links";
+import { serverText } from "./serverText";
 
 // three.js is large, so it is only loaded where a model is shown
 const ModelView = lazy(() => import("./ModelView"));
@@ -16,6 +18,7 @@ interface Props {
 
 /** The layout for looking at a cutter: the model, and a side panel. */
 export function CutterWorkspace({ back, title, status, preview, loading, children }: Props) {
+  const { t } = useTranslation();
   return (
     <div className="editor">
       <header>
@@ -29,7 +32,7 @@ export function CutterWorkspace({ back, title, status, preview, loading, childre
         </Suspense>
         {loading && (
           <p className="busy" role="status">
-            Making the model…
+            {t("cutter.makingModel")}
           </p>
         )}
       </div>
@@ -39,6 +42,7 @@ export function CutterWorkspace({ back, title, status, preview, loading, childre
 }
 
 export function PreviewInfo({ preview, error }: { preview: Preview | null; error: string | null }) {
+  const { t } = useTranslation();
   if (error)
     return (
       <p className="error" role="alert">
@@ -50,13 +54,16 @@ export function PreviewInfo({ preview, error }: { preview: Preview | null; error
     <>
       <div>
         <p className="size">
-          {formatMm(preview.width_mm)} × {formatMm(preview.height_mm)} mm
+          {t("common.sizeMm", {
+            width: formatMm(preview.width_mm),
+            height: formatMm(preview.height_mm),
+          })}
         </p>
-        <p className="hint">Size of the cut piece</p>
+        <p className="hint">{t("cutter.sizeHint")}</p>
       </div>
       {preview.warnings.map((warning) => (
-        <p key={warning} className="warning">
-          {warning}
+        <p key={warning.text} className="warning">
+          {serverText(warning)}
         </p>
       ))}
     </>

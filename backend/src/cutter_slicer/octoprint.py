@@ -7,6 +7,8 @@ from urllib.parse import quote
 
 import httpx2
 
+from .messages import UserError
+
 log = logging.getLogger(__name__)
 
 FOLDER = "cutter-slicer"
@@ -14,12 +16,8 @@ TIMEOUT = httpx2.Timeout(5)
 UPLOAD_TIMEOUT = httpx2.Timeout(120, connect=5)
 
 
-class OctoPrintError(Exception):
-    """The message is shown to the user, with the details to expand."""
-
-    def __init__(self, message: str, details: str | None = None):
-        super().__init__(message)
-        self.details = details
+class OctoPrintError(UserError):
+    """OctoPrint can't be used, or refuses something."""
 
 
 class UnclearStart(OctoPrintError):
@@ -71,7 +69,7 @@ class OctoPrint:
         """
         printer = self.printer()
         if printer.busy:
-            raise OctoPrintError("The printer is busy with another print.")
+            raise OctoPrintError("printerBusy")
         return printer
 
     def printer(self) -> Printer:
@@ -168,23 +166,23 @@ class OctoPrint:
 
     def _send(self, method: str, path: str, allowed: set[int], unclear: bool = False, **options):
         if not self._key:
-            raise OctoPrintError("OCTOPRINT_API_KEY isn't set on the server.")
+            raise OctoPrintError("octoprintNoKey")
         try:
             response = self._client.request(method, path, **options)
         except (httpx2.ConnectError, httpx2.ConnectTimeout, httpx2.UnsupportedProtocol) as error:
-            message = "OctoPrint can't be reached."
+            problem = "octoprintUnreachable"
             if "CERTIFICATE_VERIFY_FAILED" in str(error):
-                message = "The HTTPS certificate of OctoPrint isn't trusted."
-            raise OctoPrintError(message, _describe(error)) from error
+                problem = "octoprintCertificate"
+            raise OctoPrintError(problem, _describe(error)) from error
         except (httpx2.HTTPError, httpx2.InvalidURL) as error:
             kind = UnclearStart if unclear else OctoPrintError
-            raise kind("The connection to OctoPrint failed.", _describe(error)) from error
+            raise kind("octoprintConnection", _describe(error)) from error
         if response.is_success or response.status_code in allowed:
             return response
         details = f"HTTP {response.status_code}: {response.text[:500]}"
         if response.status_code in (401, 403):
-            raise OctoPrintError("OctoPrint refused the API key, or it lacks permissions.", details)
-        raise OctoPrintError("OctoPrint reported a problem.", details)
+            raise OctoPrintError("octoprintRefused", details)
+        raise OctoPrintError("octoprintProblem", details)
 
 
 def _parse(response: httpx2.Response) -> dict:
@@ -193,9 +191,7 @@ def _parse(response: httpx2.Response) -> dict:
     except ValueError:
         data = None
     if not isinstance(data, dict):
-        raise OctoPrintError(
-            "The answer didn't come from OctoPrint. Check OCTOPRINT_URL.", response.text[:200]
-        )
+        raise OctoPrintError("octoprintWrongAnswer", response.text[:200])
     return data
 
 

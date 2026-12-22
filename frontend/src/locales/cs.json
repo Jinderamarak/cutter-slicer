@@ -1,0 +1,283 @@
+{
+  "common": {
+    "rename": "Přejmenovat",
+    "delete": "Smazat",
+    "name": "Název",
+    "saving": "Ukládání…",
+    "sizeMm": "{{width}} × {{height}} mm",
+    "technicalDetails": "Technické podrobnosti"
+  },
+  "errors": {
+    "unreachable": "Server není dostupný.",
+    "status": "Něco se pokazilo (chyba {{status}}).",
+    "unknown": "Něco se pokazilo."
+  },
+  "duration": {
+    "seconds": "{{seconds}} s",
+    "minutes": "{{minutes}} min",
+    "hours": "{{hours}} h {{minutes}} min"
+  },
+  "navigation": {
+    "drawings": "Kresby",
+    "cutters": "Vykrajovátka",
+    "prints": "Tisky",
+    "profiles": "Profily",
+    "language": "Jazyk"
+  },
+  "drawings": {
+    "title": "Kresby",
+    "new": "Nová kresba",
+    "instructions": "Kreslete tenkým tmavým perem na čistý bílý papír a kresbu naskenujte nebo vyfoťte přímo shora. JPEG nebo PNG, nejvýše 25 MB.",
+    "scanInstructions": "Před skenováním položte papír kresbou dolů na sklo skeneru. Velikost se nastaví sama.",
+    "upload": "Nahrát obrázek",
+    "uploading": "Nahrávání…",
+    "file": "Obrázek kresby",
+    "empty": "Zatím žádné kresby.",
+    "detecting": "Rozpoznávání čar…",
+    "sizeNotSet": "Velikost není nastavena",
+    "renamePrompt": "Název kresby",
+    "deleteConfirm": "Smazat kresbu „{{name}}“ i s jejími obrysy? Tuto akci nelze vrátit zpět."
+  },
+  "scanning": {
+    "scan": "Skenovat",
+    "scanning": "Skenování…",
+    "progress": "Průběh skenování",
+    "running": "Skenuje se.",
+    "waiting": "Čeká se na skener…",
+    "timeLeft": "Zbývá asi {{seconds}} s (odhad)",
+    "almostDone": "Téměř hotovo…",
+    "failed": "Skenování se nezdařilo.",
+    "uploadInstead": "Můžete také nahrát obrázek."
+  },
+  "editor": {
+    "back": "Kresby",
+    "loading": "Načítání…",
+    "canvas": "Editor obrysů",
+    "zoomIn": "Přiblížit",
+    "zoomOut": "Oddálit",
+    "zoomFit": "Přizpůsobit",
+    "save": {
+      "saved": "Uloženo",
+      "saving": "Ukládání…",
+      "retrying": "Neuloženo. Zkouší se znovu…",
+      "conflict": "Neuloženo"
+    },
+    "notSavedYet": "Vaše změny ještě nejsou uložené. Zkuste to za chvíli znovu.",
+    "conflict": "Tato kresba byla změněna nebo smazána jinde, takže vaše poslední změny nelze uložit.",
+    "reload": "Načíst znovu",
+    "detecting": "Rozpoznávání čar…",
+    "noLines": "Nebyly nalezeny žádné čáry. Obrys můžete nakreslit přes obrázek.",
+    "tools": "Nástroje",
+    "tool": {
+      "select": {
+        "label": "Vybrat a upravit",
+        "hint": "Kliknutím obrys vyberte a pak táhněte jeho body. Tažením malé tečky mezi body přidáte nový bod. Více obrysů vyberete kliknutím se Shiftem, na dotykové obrazovce stačí klepnout."
+      },
+      "freehand": {
+        "label": "Kreslit od ruky",
+        "hint": "Podržte a kreslete. Obrys uzavřete, když skončíte blízko začátku."
+      },
+      "points": {
+        "label": "Kreslit body",
+        "hint": "Klikáním umisťujte body. Kliknutím na první bod obrys uzavřete, dvojklikem ho necháte otevřený."
+      },
+      "calibrate": {
+        "label": "Nastavit velikost",
+        "hint": "Označte dva body, jejichž skutečnou vzdálenost znáte. Pro větší přesnost si obrázek přibližte."
+      }
+    },
+    "finishOpen": "Dokončit jako otevřený obrys",
+    "undo": "Zpět",
+    "redo": "Znovu",
+    "calibration": {
+      "title": "Velikost",
+      "distance": "Skutečná vzdálenost mezi body",
+      "tooClose": "Body jsou příliš blízko u sebe. Umístěte je dál od sebe.",
+      "submit": "Nastavit velikost",
+      "placeAgain": "Umístit znovu",
+      "first": "Klikněte na první bod.",
+      "second": "Klikněte na druhý bod.",
+      "adjust": "Tažením bod upravíte. Velikost platí pro celou kresbu."
+    },
+    "selection": {
+      "title": "Výběr",
+      "noOutlines": "Žádné obrysy.",
+      "nothing": "Nic není vybráno. Uzavřených obrysů: {{closed}}, otevřených: {{open}}.",
+      "count_one": "{{count}} obrys",
+      "count_few": "{{count}} obrysy",
+      "count_other": "{{count}} obrysů",
+      "someUnusable": "Vykrajovátka lze vytvořit jen z uzavřených obrysů, které se nekříží.",
+      "make_one": "Vytvořit vykrajovátko",
+      "make_few": "Vytvořit {{count}} vykrajovátka",
+      "make_other": "Vytvořit {{count}} vykrajovátek",
+      "setSizeFirst": "Nejdřív nastavte velikost kresby.",
+      "close": "Uzavřít",
+      "join": "Spojit",
+      "deletePoint": "Smazat bod",
+      "delete_one": "Smazat obrys",
+      "delete_few": "Smazat obrysy",
+      "delete_other": "Smazat obrysy"
+    },
+    "outline": {
+      "open": "Tento obrys je otevřený, takže z něj nelze vytvořit vykrajovátko. Uzavřením spojíte jeho dva konce rovnou čarou.",
+      "crossing": "Tento obrys se na označených místech kříží, takže z něj nelze vytvořit vykrajovátko. Opravíte ho posunutím nebo smazáním bodů.",
+      "closed": "Uzavřený."
+    },
+    "drawing": {
+      "title": "Kresba",
+      "sizeNotSet": "Velikost není nastavena. Než vytvoříte vykrajovátko, použijte „Nastavit velikost“.",
+      "size": "Celý obrázek: {{width}} × {{height}} mm",
+      "sizeScanned": "Celý obrázek: {{width}} × {{height}} mm, podle skenu",
+      "visibility": "Viditelnost obrázku",
+      "detectAgain": "Znovu rozpoznat čáry",
+      "detectAgainHint": "Obrysy, které jste nakreslili nebo upravili, zůstanou zachované."
+    },
+    "legend": {
+      "closed": "Uzavřený",
+      "open": "Otevřený",
+      "invalid": "Kříží se"
+    }
+  },
+  "cutters": {
+    "title": "Vykrajovátka",
+    "empty": "Zatím žádná vykrajovátka. Otevřete <a>kresbu</a>, vyberte uzavřený obrys a stiskněte „Vytvořit vykrajovátko“."
+  },
+  "cutter": {
+    "back": "Vykrajovátka",
+    "notSaved": "Parametry nejsou uložené",
+    "makingModel": "Vytváření modelu…",
+    "sizeHint": "Velikost vykrojeného kusu",
+    "downloadStl": "Stáhnout STL",
+    "saveChanges": "Uložit změny",
+    "discard": "Zahodit",
+    "drawing": "Kresba",
+    "drawingHint": "Toto vykrajovátko má vlastní kopii obrysu. Chcete-li změnit tvar nebo velikost, upravte kresbu a vytvořte nové vykrajovátko.",
+    "openDrawing": "Otevřít kresbu",
+    "renamePrompt": "Název vykrajovátka",
+    "deleteConfirm": "Smazat vykrajovátko „{{name}}“? Tuto akci nelze vrátit zpět."
+  },
+  "newCutters": {
+    "back": "Kresba",
+    "title_one": "Nové vykrajovátko",
+    "title_few": "{{count}} nová vykrajovátka",
+    "title_other": "{{count}} nových vykrajovátek",
+    "gone": "Tyto obrysy už v kresbě nejsou. Vraťte se a vyberte je znovu.",
+    "list": "Vykrajovátka",
+    "noName": "Bez názvu",
+    "leaveOut": "Vynechat {{name}}",
+    "sharedParameters_one": "Platí pro {{count}} vykrajovátko. Později ho můžete změnit.",
+    "sharedParameters_few": "Platí pro všechna {{count}} vykrajovátka. Později můžete každé změnit zvlášť.",
+    "sharedParameters_other": "Platí pro všech {{count}} vykrajovátek. Později můžete každé změnit zvlášť.",
+    "save_one": "Uložit do knihovny",
+    "save_few": "Uložit {{count}} vykrajovátka",
+    "save_other": "Uložit {{count}} vykrajovátek"
+  },
+  "parameters": {
+    "title": "Parametry",
+    "reset": "Obnovit",
+    "range": "Zadejte {{min}} až {{max}} mm.",
+    "blade_thickness": {
+      "label": "Tloušťka čepele",
+      "hint": "Tenčí krájí čistěji",
+      "reset": "Obnovit tloušťku čepele na {{value}} mm"
+    },
+    "total_height": {
+      "label": "Celková výška",
+      "hint": "Včetně lemu",
+      "reset": "Obnovit celkovou výšku na {{value}} mm"
+    },
+    "flange_width": {
+      "label": "Šířka lemu",
+      "hint": "Okraj, na který tlačíte, měřeno od vnitřní strany čepele",
+      "reset": "Obnovit šířku lemu na {{value}} mm"
+    },
+    "flange_height": {
+      "label": "Výška lemu",
+      "reset": "Obnovit výšku lemu na {{value}} mm"
+    }
+  },
+  "model": {
+    "labelUsed": "3D model v poloze při použití, čepelí dolů",
+    "labelPrinted": "3D model v poloze při tisku, čepelí nahoru",
+    "unsupported": "Tento prohlížeč neumí zobrazit 3D modely.",
+    "used": "Při použití",
+    "printed": "Při tisku",
+    "resetView": "Obnovit pohled"
+  },
+  "slicing": {
+    "title": "Tisk",
+    "noProfiles": "Nejdřív nahrajte <a>profil</a> z PrusaSliceru.",
+    "profile": "Profil",
+    "download": "Stáhnout G-code",
+    "slice": "Slicovat",
+    "sliceAgain": "Slicovat znovu",
+    "slicing": "Slicování…",
+    "printTime": "Odhadovaná doba tisku",
+    "grams": "{{value}} g",
+    "metres": "{{value}} m",
+    "filament": "{{amount}} filamentu"
+  },
+  "printing": {
+    "showPrints": "Zobrazit tisky",
+    "bedClear": "Podložka tiskárny je prázdná",
+    "print": "Vytisknout",
+    "starting": "Spouštění…"
+  },
+  "prints": {
+    "title": "Tisky",
+    "earlier": "Dřívější tisky",
+    "cancelConfirm": "Zrušit tisk „{{name}}“? Nebude možné v něm pokračovat.",
+    "notConfigured": "Tisk není nastavený. Na serveru nastavte OCTOPRINT_URL a OCTOPRINT_API_KEY. I bez toho můžete vykrajovátka slicovat a stahovat G-code.",
+    "ready": "Tiskárna je připravená.",
+    "openCutter": "Chcete-li tisknout, otevřete <a>vykrajovátko</a>.",
+    "cancelling": "Rušení…",
+    "slicing": "Slicování…",
+    "uploading": "Odesílání do tiskárny…",
+    "paused": "Pozastaveno",
+    "printing": "Tiskne se",
+    "elapsed": "uplynulo {{duration}}",
+    "remaining": "zbývá asi {{duration}}",
+    "progress": "Průběh",
+    "progressUnknown": "Průběh není známý",
+    "percent": "{{percent}} %",
+    "probablyWorking": "Tiskárna pravděpodobně stále pracuje.",
+    "lastNews": "Poslední zpráva v {{time}}.",
+    "profile": "Profil {{name}}",
+    "cancel": "Zrušit tisk",
+    "ended": {
+      "done": "Dokončeno",
+      "failed": "Selhalo",
+      "cancelled": "Zrušeno"
+    },
+    "endedIn": {
+      "done": "Dokončeno za {{duration}}",
+      "failed": "Selhalo po {{duration}}",
+      "cancelled": "Zrušeno po {{duration}}"
+    },
+    "withProfile": "profil {{name}}"
+  },
+  "profiles": {
+    "title": "Profily",
+    "slicerVersion": "Server slicuje pomocí PrusaSliceru {{version}}.",
+    "noSlicer": "PrusaSlicer není na serveru dostupný, takže nelze nic slicovat.",
+    "empty": "Zatím žádné profily.",
+    "default": "Výchozí",
+    "bed": "Podložka {{width}} × {{depth}} mm",
+    "fromVersion": "z PrusaSliceru {{version}}",
+    "uploaded": "nahráno {{date}}",
+    "replaced": "nahrazeno {{date}}",
+    "makeDefault": "Nastavit jako výchozí",
+    "replace": "Nahradit",
+    "working": "Pracuje se…",
+    "replaceFile": "Nová konfigurace pro {{name}}",
+    "renamePrompt": "Název profilu",
+    "deleteConfirm": "Smazat profil „{{name}}“ i G-code, který s ním byl vytvořen? Tuto akci nelze vrátit zpět.",
+    "new": "Nový profil",
+    "instructions": "V PrusaSliceru vyberte tiskárnu, filament a nastavení tisku. Pak použijte <strong>Soubor → Exportovat → Exportovat Konfiguraci</strong> a vyberte zde vzniklý soubor.",
+    "checking": "Kontrola zkušebním slicováním…",
+    "save": "Uložit profil",
+    "chooseFile": "Vybrat soubor",
+    "chooseAnother": "Vybrat jiný soubor",
+    "file": "Konfigurace PrusaSliceru"
+  }
+}

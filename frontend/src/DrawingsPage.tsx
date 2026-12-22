@@ -1,11 +1,14 @@
 import { type DragEvent, useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { api, type DrawingSummary, errorMessage } from "./api";
 import { useServerEvents } from "./events";
+import { formatLocale } from "./i18n";
 import { drawingHref } from "./links";
 import { Navigation } from "./Navigation";
 import { ScanButton, ScanProblem, ScanProgress, useScanner } from "./Scanning";
 
 export function DrawingsPage() {
+  const { t } = useTranslation();
   const [drawings, setDrawings] = useState<DrawingSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -43,12 +46,12 @@ export function DrawingsPage() {
   }
 
   function rename(drawing: DrawingSummary) {
-    const name = window.prompt("Name of the drawing", drawing.name)?.trim();
+    const name = window.prompt(t("drawings.renamePrompt"), drawing.name)?.trim();
     if (name && name !== drawing.name) void run(api.renameDrawing(drawing.id, name));
   }
 
   function remove(drawing: DrawingSummary) {
-    if (window.confirm(`Delete "${drawing.name}" and its outlines? This can't be undone.`))
+    if (window.confirm(t("drawings.deleteConfirm", { name: drawing.name })))
       void run(api.deleteDrawing(drawing.id));
   }
 
@@ -72,23 +75,18 @@ export function DrawingsPage() {
       }}
     >
       <Navigation current="drawings" />
-      <h1>Drawings</h1>
+      <h1>{t("drawings.title")}</h1>
 
       <section className={dragging ? "upload over" : "upload"}>
         <div>
-          <h2>New drawing</h2>
-          <p>
-            Use a thin dark pen on plain white paper, and scan it or photograph it straight from
-            above. JPEG or PNG, up to 25 MB.
-          </p>
-          {scanner.configured && (
-            <p>To scan, lay the paper face down on the scanner's glass. The size is set for you.</p>
-          )}
+          <h2>{t("drawings.new")}</h2>
+          <p>{t("drawings.instructions")}</p>
+          {scanner.configured && <p>{t("drawings.scanInstructions")}</p>}
         </div>
         <div className="row actions">
           <ScanButton scanner={scanner} disabled={uploading} />
           <button className="primary" disabled={uploading} onClick={() => input.current?.click()}>
-            {uploading ? "Uploading…" : "Upload image"}
+            {uploading ? t("drawings.uploading") : t("drawings.upload")}
           </button>
         </div>
         <ScanProgress scanner={scanner} />
@@ -96,7 +94,7 @@ export function DrawingsPage() {
           ref={input}
           type="file"
           accept="image/jpeg,image/png"
-          aria-label="Image of a drawing"
+          aria-label={t("drawings.file")}
           hidden
           onChange={(event) => {
             void upload(event.target.files?.[0]);
@@ -112,7 +110,7 @@ export function DrawingsPage() {
         </p>
       )}
 
-      {drawings?.length === 0 && <p className="quiet">No drawings yet.</p>}
+      {drawings?.length === 0 && <p className="quiet">{t("drawings.empty")}</p>}
       <ul className="cards">
         {drawings?.map((drawing) => (
           <li key={drawing.id} className="card">
@@ -122,14 +120,14 @@ export function DrawingsPage() {
             </a>
             <p className="quiet">
               {drawing.detection_state === "running"
-                ? "Detecting lines…"
+                ? t("drawings.detecting")
                 : drawing.mm_per_px === null
-                  ? "Size not set"
-                  : new Date(drawing.created).toLocaleDateString()}
+                  ? t("drawings.sizeNotSet")
+                  : new Date(drawing.created).toLocaleDateString(formatLocale())}
             </p>
             <div className="row">
-              <button onClick={() => rename(drawing)}>Rename</button>
-              <button onClick={() => remove(drawing)}>Delete</button>
+              <button onClick={() => rename(drawing)}>{t("common.rename")}</button>
+              <button onClick={() => remove(drawing)}>{t("common.delete")}</button>
             </div>
           </li>
         ))}

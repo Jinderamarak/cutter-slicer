@@ -123,7 +123,7 @@ def test_bad_outlines(points):
 
 
 def warned(model, text):
-    return any(text in warning for warning in model.warnings)
+    return any(text in warning.text for warning in model.warnings)
 
 
 def notched(width):

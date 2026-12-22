@@ -8,7 +8,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, FastAPI, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, FastAPI, Form, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -18,8 +18,9 @@ from .db import Database
 from .drawings import Conflict, Drawings, NotFound
 from .escl import EsclScanner
 from .events import EventHub
-from .geometry import PARAMETERS, CutterError
-from .images import MAX_UPLOAD_BYTES, ImageError
+from .geometry import PARAMETERS
+from .images import MAX_UPLOAD_BYTES
+from .messages import Message, UserError, message
 from .octoprint import OctoPrint
 from .prints import Prints
 from .profiles import Profiles
@@ -49,7 +50,7 @@ from .schemas import (
     UpdateCutterRequest,
     UpdateProfileRequest,
 )
-from .slicer import MAX_PROFILE_BYTES, Slicer, SlicerError
+from .slicer import MAX_PROFILE_BYTES, Slicer
 from .slices import Slices
 
 
@@ -103,21 +104,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.exception_handler(NotFound)
     async def not_found(request: Request, error: NotFound) -> JSONResponse:
-        return JSONResponse({"detail": "Not found. It may have been deleted."}, 404)
+        return _problem(404, message("notFound"))
 
     @app.exception_handler(Conflict)
     async def conflict(request: Request, error: Conflict) -> JSONResponse:
-        return JSONResponse({"detail": str(error)}, 409)
+        return _problem(409, error.message)
 
-    @app.exception_handler(CutterError)
-    @app.exception_handler(SlicerError)
-    async def cannot_make(request: Request, error: CutterError | SlicerError) -> JSONResponse:
-        return JSONResponse({"detail": str(error)}, 422)
+    @app.exception_handler(UserError)
+    async def user_error(request: Request, error: UserError) -> JSONResponse:
+        return _problem(422, error.message)
 
     app.include_router(router, prefix="/api")
     if settings.static_dir:
         app.mount("/", StaticFiles(directory=settings.static_dir, html=True))
     return app
+
+
+def _problem(status: int, problem: Message) -> JSONResponse:
+    return JSONResponse({"detail": problem.model_dump()}, status)
 
 
 router = APIRouter()
@@ -170,10 +174,7 @@ def list_drawings(request: Request) -> list[DrawingSummary]:
 def upload_drawing(request: Request, image: UploadFile) -> Drawing:
     data = image.file.read(MAX_UPLOAD_BYTES + 1)
     name = Path((image.filename or "").replace("\\", "/")).stem.strip()[:200] or "Drawing"
-    try:
-        return _drawings(request).create(data, name)
-    except ImageError as error:
-        raise HTTPException(422, str(error)) from error
+    return _drawings(request).create(data, name)
 
 
 @router.get("/scanner")
@@ -228,10 +229,7 @@ def save_outlines(request: Request, drawing_id: str, body: SaveOutlinesRequest) 
 
 @router.put("/drawings/{drawing_id}/calibration")
 def set_calibration(request: Request, drawing_id: str, body: Calibration) -> Drawing:
-    try:
-        return _drawings(request).calibrate(drawing_id, body)
-    except ValueError as error:
-        raise HTTPException(422, str(error)) from error
+    return _drawings(request).calibrate(drawing_id, body)
 
 
 @router.get("/cutters/defaults")

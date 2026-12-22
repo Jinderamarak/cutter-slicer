@@ -12,6 +12,7 @@ from .drawings import Conflict, Drawings
 from .escl import Page, Phase, ScannerError
 from .events import EventHub
 from .images import ImageError
+from .messages import message
 from .schemas import Scan, ScannerStatus
 
 log = logging.getLogger(__name__)
@@ -58,10 +59,10 @@ class Scans:
 
     def create(self) -> Scan:
         if self.scanner is None:
-            raise Conflict("No scanner is set up on this server.")
+            raise Conflict("scannerNotSetUp")
         with self.lock:
             if self.latest and self.latest.state == "running":
-                raise Conflict("A scan is already running.")
+                raise Conflict("scanRunning")
             scan = Scan(id=str(uuid.uuid4()), state="running", phase="waiting")
             self.latest = scan
         self.events.publish("scan", id=scan.id)
@@ -82,13 +83,13 @@ class Scans:
         except ScannerError as error:
             details = f" ({error.details})" if error.details else ""
             log.warning("The scan failed: %s%s", error, details)
-            changes = {"state": "failed", "error": str(error), "details": error.details}
+            changes = {"state": "failed", "error": error.message, "details": error.details}
         except ImageError as error:
             log.warning("The scanned image can't be used: %s", error)
-            changes = {"state": "failed", "error": str(error)}
+            changes = {"state": "failed", "error": error.message}
         except Exception:
             log.exception("The scan failed")
-            changes = {"state": "failed", "error": "The scan couldn't be saved."}
+            changes = {"state": "failed", "error": message("scanNotSaved")}
         self._update(phase=None, **changes)
 
     def _entered(self, phase: Phase) -> None:

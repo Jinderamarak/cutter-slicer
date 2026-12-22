@@ -14,6 +14,8 @@ from xml.etree import ElementTree
 import httpx2
 from PIL import Image
 
+from .messages import UserError
+
 log = logging.getLogger(__name__)
 
 DPI = 300
@@ -52,12 +54,8 @@ xmlns:pwg="http://www.pwg.org/schemas/2010/12/sm">
 """
 
 
-class ScannerError(Exception):
-    """The message is shown to the user, with the details to expand."""
-
-    def __init__(self, message: str, details: str | None = None):
-        super().__init__(message)
-        self.details = details
+class ScannerError(UserError):
+    """The scanner can't be used, or a scan failed."""
 
 
 class _EndedWithoutPage(ScannerError):
@@ -128,7 +126,7 @@ class EsclScanner:
         capabilities = self._xml("/eSCL/ScannerCapabilities")
         flatbed = capabilities.find(".//{*}Platen/{*}PlatenInputCaps")
         if flatbed is None:
-            raise ScannerError("The scanner has no flatbed that the app can use.")
+            raise ScannerError("scannerNoFlatbed")
         for name, wanted, listed in (
             ("resolution", str(DPI), _texts(flatbed, "DiscreteResolution/{*}XResolution")),
             ("colour mode", "RGB24", _texts(flatbed, "ColorMode")),
@@ -141,7 +139,7 @@ class EsclScanner:
             # A scanner may describe its settings in another way, and then it has the last word
             if listed and wanted not in listed:
                 raise ScannerError(
-                    "The scanner doesn't offer the settings that the app needs.",
+                    "scannerSettings",
                     f"Needed {name}: {wanted}. Offered: {', '.join(sorted(listed))}",
                 )
         return _Region(
@@ -177,16 +175,12 @@ class EsclScanner:
                     log.info("The scanner was free after %.1f s", time.monotonic() - started)
                 return
             if state in ("Stopped", "Down"):
-                raise ScannerError(
-                    "The scanner reports a problem. Check the scanner itself.", f"State: {state}"
-                )
+                raise ScannerError("scannerCheck", f"State: {state}")
             if state != "Processing" or time.monotonic() >= deadline:
-                raise ScannerError(
-                    "The scanner is busy. Try again in a moment.", f"State: {state or 'unknown'}"
-                )
+                raise ScannerError("scannerBusy", f"State: {state or 'unknown'}")
             waited = True
             self._stopped.wait(RETRY_SECONDS)
-        raise ScannerError("The scan was stopped.")
+        raise ScannerError("scanStopped")
 
     def _status(self, job: str | None = None) -> _Status:
         status = self._xml("/eSCL/ScannerStatus")
@@ -214,18 +208,16 @@ class EsclScanner:
             if response.status_code != 503:
                 break
             if time.monotonic() >= deadline:
-                raise ScannerError(
-                    "The scanner is busy. Try again in a moment.", _describe(response)
-                )
+                raise ScannerError("scannerBusy", _describe(response))
             if self._stopped.wait(RETRY_SECONDS):
-                raise ScannerError("The scan was stopped.")
+                raise ScannerError("scanStopped")
         if response.status_code == 409:
-            raise ScannerError("The scanner refused the scan settings.", _describe(response))
+            raise ScannerError("scannerRefused", _describe(response))
         _check(response)
         # The address may name another host than the one we reach the scanner by
         job = urlsplit(response.headers.get("Location", "")).path.rstrip("/")
         if not job.startswith("/"):
-            raise ScannerError("The scanner's answer wasn't understood.", "No Location for the job")
+            raise ScannerError("scannerNotUnderstood", "No Location for the job")
         return job
 
     def _fetch(self, job: str) -> bytes:
@@ -263,7 +255,7 @@ class EsclScanner:
                         else ScannerError
                     )
                     raise kind(
-                        "The scan was cancelled at the scanner, or it returned no page.",
+                        "scanNoPage",
                         f"{_describe(response)} ({status})",
                     )
                 denied = True
@@ -275,8 +267,8 @@ class EsclScanner:
             # The page isn't ready yet
             self._stopped.wait(RETRY_SECONDS)
         if self._stopped.is_set():
-            raise ScannerError("The scan was stopped.")
-        raise ScannerError("The scanner took too long.", f"No page after {PAGE_SECONDS} seconds")
+            raise ScannerError("scanStopped")
+        raise ScannerError("scannerSlow", f"No page after {PAGE_SECONDS} seconds")
 
     def _cancel_job(self) -> None:
         job, self._job = self._job, None
@@ -293,13 +285,13 @@ class EsclScanner:
     def _xml(self, path: str) -> ElementTree.Element:
         response = self._request("GET", path)
         if response.status_code == 503:
-            raise ScannerError("The scanner is busy. Try again in a moment.", _describe(response))
+            raise ScannerError("scannerBusy", _describe(response))
         _check(response)
         try:
             return ElementTree.fromstring(response.content)
         except ElementTree.ParseError as error:
             raise ScannerError(
-                "The answer didn't come from an eSCL scanner. Check SCANNER_URL.",
+                "scannerWrongAnswer",
                 response.text[:200],
             ) from error
 
@@ -307,12 +299,12 @@ class EsclScanner:
         try:
             return self._client.request(method, path, **options)
         except (httpx2.ConnectError, httpx2.ConnectTimeout, httpx2.UnsupportedProtocol) as error:
-            message = "The scanner can't be reached. Check that it's turned on."
+            problem = "scannerUnreachable"
             if "SSL" in str(error):
-                message = "The scanner answered, but a secure connection couldn't be made."
-            raise ScannerError(message, _name(error)) from error
+                problem = "scannerInsecure"
+            raise ScannerError(problem, _name(error)) from error
         except (httpx2.HTTPError, httpx2.InvalidURL) as error:
-            raise ScannerError("The connection to the scanner failed.", _name(error)) from error
+            raise ScannerError("scannerConnection", _name(error)) from error
 
 
 def _tls() -> ssl.SSLContext:
@@ -328,11 +320,9 @@ def _tls() -> ssl.SSLContext:
 
 def _check(response: httpx2.Response) -> None:
     if response.status_code == 404:
-        raise ScannerError(
-            "The scanner doesn't support eSCL, or SCANNER_URL is wrong.", _describe(response)
-        )
+        raise ScannerError("scannerUnsupported", _describe(response))
     if not response.is_success:
-        raise ScannerError("The scanner reported a problem.", _describe(response))
+        raise ScannerError("scannerProblem", _describe(response))
 
 
 def _dpi(data: bytes, region: _Region) -> float | None:
@@ -341,7 +331,7 @@ def _dpi(data: bytes, region: _Region) -> float | None:
         with Image.open(io.BytesIO(data)) as image:
             size, header = image.size, image.info.get("dpi")
     except Exception as error:
-        raise ScannerError("The scanner sent an image that can't be read.", _name(error)) from error
+        raise ScannerError("scannerBadImage", _name(error)) from error
     for dpi in (DPI, *(header or ())[:1]):
         expected = (region.width * dpi / REGION_DPI, region.height * dpi / REGION_DPI)
         if all(abs(a - b) <= 0.02 * b for a, b in zip(size, expected, strict=True)):

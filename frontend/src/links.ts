@@ -1,3 +1,5 @@
+import i18n, { formatLocale } from "./i18n";
+
 export const drawingHref = (id: string) => `#/drawings/${id}`;
 export const cutterHref = (id: string) => `#/cutters/${id}`;
 export const newCuttersHref = (drawingId: string, outlineIds: string[]) =>
@@ -5,10 +7,20 @@ export const newCuttersHref = (drawingId: string, outlineIds: string[]) =>
 
 /** "1 h 5 min", or seconds when it's less than a minute. */
 export function formatDuration(seconds: number): string {
-  if (seconds < 60) return `${Math.round(seconds)} s`;
+  if (seconds < 60) return i18n.t("duration.seconds", { seconds: Math.round(seconds) });
   const minutes = Math.round(seconds / 60);
   const hours = Math.floor(minutes / 60);
-  return hours > 0 ? `${hours} h ${minutes % 60} min` : `${minutes} min`;
+  return hours > 0
+    ? i18n.t("duration.hours", { hours, minutes: minutes % 60 })
+    : i18n.t("duration.minutes", { minutes });
 }
 
-export const formatMm = (value: number) => value.toFixed(1);
+/** With a fixed number of decimals, written as is usual in the app's language. */
+export const formatNumber = (value: number, decimals: number) =>
+  value.toLocaleString(formatLocale(), {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+    useGrouping: false,
+  });
+
+export const formatMm = (value: number) => formatNumber(value, 1);

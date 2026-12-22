@@ -10,9 +10,11 @@
     "api": "uv run --project ../backend python -m cutter_slicer.app > openapi.json && npm exec --yes --package=openapi-typescript@7.13.0 --package=typescript@5 -- openapi-typescript openapi.json -o src/api.gen.ts"
   },
   "dependencies": {
+    "i18next": "^27.2.16",
     "konva": "^10.14.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-i18next": "^18.0.4",
     "react-konva": "^19.3.2",
     "three": "^0.188.0"
   },
