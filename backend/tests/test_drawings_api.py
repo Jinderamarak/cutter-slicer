@@ -40,6 +40,7 @@ def triangle(outline_id="t1", **changes):
         "closed": True,
         "origin": "drawn",
         "edited": False,
+        "connector": False,
     } | changes
 
 

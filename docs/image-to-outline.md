@@ -40,12 +40,15 @@ The image is the background, with outlines drawn on top.
 | Close | Join the two ends of an open outline with a straight line |
 | Join | Connect the ends of two open outlines |
 | Draw | Freehand or point by point; finishing near the start closes the outline |
+| Connect | Add [connectors](cutter-geometry.md#connectors) between the selected shapes, or draw one by dragging from shape to shape. Its ends snap to lines |
 | Delete | Remove selected outlines |
 | Undo / redo | For all edits in the current session |
 
 Lines that touch [become one cutter](cutter-geometry.md#lines-that-touch), so a click selects all of them. Alt-click, or **Only this line** after a click, selects a single one, to edit its points or to make a cutter from it alone. Cutters are made from what is selected: lines that touch in the drawing, but only through one that isn't selected, become separate cutters.
 
-Closed and open outlines differ in colour **and** line style. Both can be made into cutters. For an open outline, the editor explains that it gives a knife along the line, and offers **Close** for cutting out a shape instead.
+When several shapes that don't touch are selected, the editor offers to make a cutter from each, or to **connect them into one cutter**. A connector touches the shapes it connects, so they are then selected together. A click on a connector selects only the connector, to move or delete it.
+
+Closed and open outlines differ in colour **and** line style, and connectors are wide bands. Both can be made into cutters. For an open outline, the editor explains that it gives a knife along the line, and offers **Close** for cutting out a shape instead.
 
 A closed outline that crosses itself is marked invalid at the crossing, and can't be generated until it is fixed. An open one may cross itself.
 

@@ -38,6 +38,7 @@ TEXTS = {
     "outlineCrosses": "The outline crosses or touches itself. Correct it in the drawing.",
     "outlineTooThin": "Part of the outline is too thin. Correct it in the drawing.",
     "lineTooShort": "The line has no length. Draw a longer one.",
+    "onlyConnectors": "Connectors don't cut anything. Select a shape as well.",
     "noSolidModel": "No solid model can be made from this outline. Try to simplify it.",
     "modelDamaged": "The model's file is damaged. Change and save a parameter to renew it.",
     "pieceSmall": "The cut is smaller than {size:g} mm. Check the size set in the drawing.",

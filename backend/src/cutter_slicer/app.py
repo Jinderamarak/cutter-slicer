@@ -27,6 +27,8 @@ from .profiles import Profiles
 from .scans import Scans
 from .schemas import (
     Calibration,
+    Connectors,
+    ConnectorsRequest,
     CreateCutterRequest,
     Cutter,
     Drawing,
@@ -230,6 +232,11 @@ def save_outlines(request: Request, drawing_id: str, body: SaveOutlinesRequest) 
 @router.put("/drawings/{drawing_id}/calibration")
 def set_calibration(request: Request, drawing_id: str, body: Calibration) -> Drawing:
     return _drawings(request).calibrate(drawing_id, body)
+
+
+@router.post("/drawings/{drawing_id}/connectors")
+def suggest_connectors(request: Request, drawing_id: str, body: ConnectorsRequest) -> Connectors:
+    return Connectors(connectors=_cutters(request).suggest_connectors(drawing_id, body.outline_ids))
 
 
 @router.get("/cutters/defaults")

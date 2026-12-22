@@ -13,14 +13,16 @@ export function segments(outline: Pick<Outline, "points" | "closed">): [number, 
   return result;
 }
 
-function distanceToSegment(p: Point, a: Point, b: Point): number {
+function nearestOnSegment(p: Point, a: Point, b: Point): Point {
   const dx = b[0] - a[0];
   const dy = b[1] - a[1];
   const squared = dx * dx + dy * dy;
   const t = squared === 0 ? 0 : ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / squared;
   const clamped = Math.min(1, Math.max(0, t));
-  return distance(p, [a[0] + clamped * dx, a[1] + clamped * dy]);
+  return [a[0] + clamped * dx, a[1] + clamped * dy];
 }
+
+const distanceToSegment = (p: Point, a: Point, b: Point) => distance(p, nearestOnSegment(p, a, b));
 
 export function distanceToOutline(p: Point, outline: Outline): number {
   let nearest = Infinity;
@@ -28,6 +30,24 @@ export function distanceToOutline(p: Point, outline: Outline): number {
     nearest = Math.min(nearest, distanceToSegment(p, outline.points[i]!, outline.points[j]!));
   }
   return nearest;
+}
+
+/** The nearest place on a line that cuts, or the point itself if there is none close enough. */
+export function snapToLines(p: Point, outlines: Outline[], within: number): Point {
+  let best = p;
+  let nearest = within;
+  for (const outline of outlines) {
+    if (outline.connector) continue;
+    for (const [i, j] of segments(outline)) {
+      const place = nearestOnSegment(p, outline.points[i]!, outline.points[j]!);
+      const d = distance(p, place);
+      if (d <= nearest) {
+        nearest = d;
+        best = place;
+      }
+    }
+  }
+  return best;
 }
 
 export function nearestPoint(p: Point, points: Point[], within: number): number | null {
@@ -241,8 +261,19 @@ export function joinOutlines(a: Outline, b: Outline): Outline {
     closed: false,
     origin: a.origin === "drawn" || b.origin === "drawn" ? "drawn" : "detected",
     edited: true,
+    connector: false,
   };
 }
+
+/** Holds the shapes at its ends together as one cutter, without cutting. */
+export const newConnector = (a: Point, b: Point): Outline => ({
+  id: newId(),
+  points: [a, b],
+  closed: false,
+  origin: "drawn",
+  edited: false,
+  connector: true,
+});
 
 /** A new outline from drawn points, closed if it ends near its start. Null if too small. */
 export function drawnOutline(points: Point[], closeWithin: number): Outline | null {
@@ -251,7 +282,7 @@ export function drawnOutline(points: Point[], closeWithin: number): Outline | nu
   const closed = points.length > 3 && distance(start, end) <= closeWithin;
   const kept = closed ? points.slice(0, -1) : points;
   if (kept.length < 2) return null;
-  return { id: newId(), points: kept, closed, origin: "drawn", edited: false };
+  return { id: newId(), points: kept, closed, origin: "drawn", edited: false, connector: false };
 }
 
 /** crypto.randomUUID needs HTTPS, which a home server usually doesn't have. */

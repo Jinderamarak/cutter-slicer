@@ -13,7 +13,7 @@ from pathlib import Path
 import shapely
 from shapely import LineString
 
-from . import geometry
+from . import connectors, geometry
 from .db import Database
 from .drawings import NotFound, join_distance, now, outline_line, read_outlines, read_row
 from .events import EventHub
@@ -71,6 +71,12 @@ class Cutters:
         with self.db.connect() as con:
             row = _row(con, cutter_id)
         return _generate(row, overrides)
+
+    def suggest_connectors(
+        self, drawing_id: str, outline_ids: list[str]
+    ) -> list[tuple[Point, Point]]:
+        lines, mm_per_px = self._source(drawing_id, outline_ids)
+        return connectors.suggest(lines, geometry.PARAMETERS["flange_width"].default / mm_per_px)
 
     def _source(self, drawing_id: str, outline_ids: list[str]) -> tuple[list[Line], float]:
         with self.db.connect() as con:
@@ -222,21 +228,32 @@ def _generate(row: sqlite3.Row, overrides: dict[str, float]) -> Model:
 
 
 def _joined(outlines: list[Outline], within: float) -> list[Line]:
-    """Extends open lines to the nearest other line, if one of their ends almost touches it."""
+    """Extends open lines to the nearest other line, if one of their ends almost touches it.
+
+    A connector doesn't cut, so only other connectors are extended to one.
+    """
     shapes = [outline_line(outline) for outline in outlines]
     lines = []
     for i, outline in enumerate(outlines):
         points = list(outline.points)
-        others = shapes[:i] + shapes[i + 1 :]
-        if not outline.closed and others:
-            start, end = (_touching(points[side], others, within) for side in (0, -1))
+        others = [j for j in range(len(outlines)) if j != i]
+        cutting = [shapes[j] for j in others if not outlines[j].connector]
+        connecting = [shapes[j] for j in others if outlines[j].connector and outline.connector]
+        if not outline.closed:
+            start, end = (
+                _touching(points[side], cutting, within)
+                or _touching(points[side], connecting, within)
+                for side in (0, -1)
+            )
             points = start + points + end
-        lines.append(Line(points, outline.closed))
+        lines.append(Line(points, outline.closed, outline.connector))
     return lines
 
 
 def _touching(end: Point, others: list[LineString], within: float) -> list[Point]:
     """The point to add after an end so that it touches another line, if there is one."""
+    if not others:
+        return []
     point = shapely.Point(end)
     nearest = min(others, key=point.distance)
     if not 0 < point.distance(nearest) <= within:

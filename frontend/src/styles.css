@@ -306,6 +306,7 @@ details pre {
 }
 .canvas.tool-freehand,
 .canvas.tool-points,
+.canvas.tool-connector,
 .canvas.tool-calibrate {
   cursor: crosshair;
 }
@@ -415,6 +416,9 @@ aside label {
   font-size: 1.15rem;
   font-weight: 600;
 }
+.tools.main-first button:last-child {
+  grid-column: 1 / -1;
+}
 .more {
   padding-top: 1rem;
   border-top: 1px solid var(--line);
@@ -474,6 +478,9 @@ input[aria-invalid="true"] {
 }
 .legend .open::before {
   border-top: 3px dashed #d9480f;
+}
+.legend .connector::before {
+  border-top: 9px solid rgb(112 72 232 / 45%);
 }
 .legend .invalid::before {
   border-color: #c2185b;

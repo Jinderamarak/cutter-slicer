@@ -8,11 +8,13 @@ import {
   drawnOutline,
   farthestPoints,
   joinOutlines,
+  newConnector,
   type Point,
   segments,
   selfCrossings,
   simplify,
   size,
+  snapToLines,
 } from "./geometry";
 
 const outline = (points: Point[], closed = false, id = "a"): Outline => ({
@@ -21,6 +23,7 @@ const outline = (points: Point[], closed = false, id = "a"): Outline => ({
   closed,
   origin: "detected",
   edited: false,
+  connector: false,
 });
 
 describe("farthestPoints", () => {
@@ -108,6 +111,15 @@ test("size", () => {
   expect(size([[2, 3], [12, 5], [4, 30]])).toEqual({ width: 10, height: 27 });
 });
 
+test("snapToLines", () => {
+  const lines = [outline([[0, 0], [100, 0]]), outline([[0, 10], [100, 10]], false, "b")];
+  expect(snapToLines([40, 3], lines, 5)).toEqual([40, 0]);
+  expect(snapToLines([40, 7], lines, 5)).toEqual([40, 10]);
+  expect(snapToLines([40, 30], lines, 5)).toEqual([40, 30]);
+  // Connectors hold on to lines, not to each other
+  expect(snapToLines([40, 3], [newConnector([0, 0], [100, 0])], 5)).toEqual([40, 3]);
+});
+
 describe("connectedShapes", () => {
   const square = (at: number, side: number, id: string) =>
     outline([[at, at], [at + side, at], [at + side, at + side], [at, at + side]], true, id);
@@ -133,6 +145,12 @@ describe("connectedShapes", () => {
       "b",
       "c",
     ]);
+  });
+  test("a connector joins shapes that don't touch", () => {
+    const connector = { ...newConnector([0, 50], [40, 50]), id: "c" };
+    expect(shapes(square(0, 100, "a"), square(40, 20, "b"), connector)).toEqual(["abc"]);
+    const short = { ...connector, points: [[0, 50], [30, 50]] as Point[] };
+    expect(shapes(square(0, 100, "a"), square(40, 20, "b"), short)).toEqual(["ac", "b"]);
   });
   test("the order doesn't matter for what is connected", () => {
     const lines = [[0, 10], [30, 40], [10, 20], [20, 30]].map(([from, to], i) =>

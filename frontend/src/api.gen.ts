@@ -194,6 +194,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/drawings/{drawing_id}/connectors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Suggest Connectors */
+        post: operations["suggest_connectors"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/cutters/defaults": {
         parameters: {
             query?: never;
@@ -518,6 +535,28 @@ export interface components {
             /** Distance Mm */
             distance_mm: number;
         };
+        /**
+         * Connectors
+         * @description Suggested connectors that would make one cutter of the outlines, from end to end.
+         */
+        Connectors: {
+            /** Connectors */
+            connectors: [
+                [
+                    number,
+                    number
+                ],
+                [
+                    number,
+                    number
+                ]
+            ][];
+        };
+        /** ConnectorsRequest */
+        ConnectorsRequest: {
+            /** Outline Ids */
+            outline_ids: string[];
+        };
         /** CreateCutterRequest */
         CreateCutterRequest: {
             /** Drawing Id */
@@ -641,7 +680,7 @@ export interface components {
         /** Message */
         Message: {
             /** Code */
-            code: ("notFound" | "imageTooLarge" | "imageTooManyPixels" | "imageTooSmall" | "imageWrongFormat" | "imageDamaged" | "drawingHasCutters" | "calibrationTooClose" | "detectionRunning" | "detectionAlreadyRunning" | "detectionFailed" | "outlinesChanged" | "bladeThickness" | "totalHeight" | "flangeWidth" | "flangeHeight" | "parameterRange" | "flangeTooNarrow" | "drawingWithoutSize" | "outlineTooFewPoints" | "outlineCrosses" | "outlineTooThin" | "lineTooShort" | "noSolidModel" | "modelDamaged" | "pieceSmall" | "notchNarrow" | "partNarrow" | "lineClose" | "configTooLarge" | "configWrongFile" | "configBundle" | "configResin" | "configIncomplete" | "configScripts" | "configNoBed" | "configTestFailed" | "configVersionUnknown" | "configVersionDiffers" | "cutterTooLarge" | "slicerMissing" | "slicerTimeout" | "slicerReported" | "slicerSilent" | "slicingStopped" | "slicingRestarted" | "slicingFailed" | "printerBusy" | "printerOff" | "printerDidNotConnect" | "octoprintNoKey" | "octoprintUnreachable" | "octoprintCertificate" | "octoprintConnection" | "octoprintRefused" | "octoprintProblem" | "octoprintWrongAnswer" | "octoprintNotSetUp" | "octoprintRemoved" | "printRunning" | "printEnded" | "printRestarted" | "printNotStarted" | "printUnclear" | "printInterrupted" | "printUnknown" | "printStopped" | "scannerNotSetUp" | "scanRunning" | "scanNotSaved" | "scanStopped" | "scanNoPage" | "scannerNoFlatbed" | "scannerSettings" | "scannerRefused" | "scannerCheck" | "scannerBusy" | "scannerNotUnderstood" | "scannerSlow" | "scannerWrongAnswer" | "scannerUnreachable" | "scannerInsecure" | "scannerConnection" | "scannerUnsupported" | "scannerProblem" | "scannerBadImage") | null;
+            code: ("notFound" | "imageTooLarge" | "imageTooManyPixels" | "imageTooSmall" | "imageWrongFormat" | "imageDamaged" | "drawingHasCutters" | "calibrationTooClose" | "detectionRunning" | "detectionAlreadyRunning" | "detectionFailed" | "outlinesChanged" | "bladeThickness" | "totalHeight" | "flangeWidth" | "flangeHeight" | "parameterRange" | "flangeTooNarrow" | "drawingWithoutSize" | "outlineTooFewPoints" | "outlineCrosses" | "outlineTooThin" | "lineTooShort" | "onlyConnectors" | "noSolidModel" | "modelDamaged" | "pieceSmall" | "notchNarrow" | "partNarrow" | "lineClose" | "configTooLarge" | "configWrongFile" | "configBundle" | "configResin" | "configIncomplete" | "configScripts" | "configNoBed" | "configTestFailed" | "configVersionUnknown" | "configVersionDiffers" | "cutterTooLarge" | "slicerMissing" | "slicerTimeout" | "slicerReported" | "slicerSilent" | "slicingStopped" | "slicingRestarted" | "slicingFailed" | "printerBusy" | "printerOff" | "printerDidNotConnect" | "octoprintNoKey" | "octoprintUnreachable" | "octoprintCertificate" | "octoprintConnection" | "octoprintRefused" | "octoprintProblem" | "octoprintWrongAnswer" | "octoprintNotSetUp" | "octoprintRemoved" | "printRunning" | "printEnded" | "printRestarted" | "printNotStarted" | "printUnclear" | "printInterrupted" | "printUnknown" | "printStopped" | "scannerNotSetUp" | "scanRunning" | "scanNotSaved" | "scanStopped" | "scanNoPage" | "scannerNoFlatbed" | "scannerSettings" | "scannerRefused" | "scannerCheck" | "scannerBusy" | "scannerNotUnderstood" | "scannerSlow" | "scannerWrongAnswer" | "scannerUnreachable" | "scannerInsecure" | "scannerConnection" | "scannerUnsupported" | "scannerProblem" | "scannerBadImage") | null;
             /** Params */
             params: {
                 [key: string]: string | number | components["schemas"]["Message"];
@@ -670,6 +709,11 @@ export interface components {
             origin: "detected" | "drawn";
             /** Edited */
             edited: boolean;
+            /**
+             * Connector
+             * @default false
+             */
+            connector: boolean;
         };
         /** ParameterDefaults */
         ParameterDefaults: {
@@ -1320,6 +1364,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Drawing"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    suggest_connectors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                drawing_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectorsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Connectors"];
                 };
             };
             /** @description Validation Error */

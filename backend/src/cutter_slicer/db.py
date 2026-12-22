@@ -117,6 +117,9 @@ MIGRATIONS = [
     ALTER TABLE cutters DROP COLUMN points;
     ALTER TABLE cutters DROP COLUMN closed;
     """,
+    """
+    ALTER TABLE outlines ADD COLUMN connector INTEGER NOT NULL DEFAULT 0;
+    """,
 ]
 
 

@@ -34,8 +34,8 @@ Detection and slicing run in background jobs inside the backend, outside the req
 | Entity | Main fields |
 |---|---|
 | **Drawing** | id, name, image file (optional), source (`upload` / `scan`), width and height in px, `mm_per_px` (empty until calibrated), calibration points and distance, created, updated |
-| **Outline** | id, drawing, points in image px, closed, origin (`detected` / `drawn`), edited |
-| **Cutter** | id, name, drawing, snapshot of its lines in px and whether each is closed, `mm_per_px` snapshot, parameter overrides, created, updated. Generated: STL file and hash, thumbnail, size of the cut, warnings, generation error |
+| **Outline** | id, drawing, points in image px, closed, origin (`detected` / `drawn`), edited, whether it is a [connector](cutter-geometry.md#connectors) |
+| **Cutter** | id, name, drawing, snapshot of its lines in px and whether each is closed or a connector, `mm_per_px` snapshot, parameter overrides, created, updated. Generated: STL file and hash, thumbnail, size of the cut, warnings, generation error |
 | **Profile** | id, name, default flag, current revision |
 | **Profile revision** | id, profile, number, config, PrusaSlicer version, bed shape, created |
 | **Slice** | id, cutter, STL hash, profile revision, PrusaSlicer version, state (`slicing` / `done` / `failed`), G-code file, estimated time and filament, error, created |
@@ -70,9 +70,10 @@ All under `/api`. FastAPI's generated OpenAPI schema is the detailed reference, 
 | `POST /drawings/{id}/detect` | Run detection again |
 | `PUT /drawings/{id}/outlines` | Save the full set of edited outlines. Refused if they were changed elsewhere since they were loaded, or while detection runs |
 | `PUT /drawings/{id}/calibration` | Set the scale |
+| `POST /drawings/{id}/connectors` | Suggest connectors that make one cutter of the given outlines, without saving them |
 | `GET /cutters/defaults` | Default parameters and allowed ranges |
 | `POST /cutters/preview` | Generate a model without saving it, from outlines of a drawing or an existing cutter |
-| `GET, POST /cutters` | List; create one from an outline of a drawing, or from several that touch |
+| `GET, POST /cutters` | List; create one from an outline of a drawing, or from several that touch or are connected |
 | `GET, PATCH, DELETE /cutters/{id}` | Read; rename, or change or reset parameters and regenerate the model; delete |
 | `GET /cutters/{id}/model.stl` | Download the model, regenerated first if outdated |
 | `GET /cutters/{id}/thumbnail` | Library picture: the cutter from above, as used |

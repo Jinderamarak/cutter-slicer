@@ -254,6 +254,7 @@ def read_outlines(con: sqlite3.Connection, drawing_id: str) -> list[Outline]:
             closed=row["closed"],
             origin=row["origin"],
             edited=row["edited"],
+            connector=row["connector"],
         )
         for row in rows
     ]
@@ -266,10 +267,19 @@ def join_distance(drawing: sqlite3.Row) -> float:
 def _replace_outlines(con: sqlite3.Connection, drawing_id: str, outlines: list[Outline]) -> None:
     con.execute("DELETE FROM outlines WHERE drawing_id = ?", (drawing_id,))
     con.executemany(
-        "INSERT INTO outlines (drawing_id, id, position, points, closed, origin, edited)"
-        " VALUES (?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO outlines (drawing_id, id, position, points, closed, origin, edited,"
+        " connector) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         [
-            (drawing_id, o.id, i, json.dumps(o.points), o.closed, o.origin, o.edited)
+            (
+                drawing_id,
+                o.id,
+                i,
+                json.dumps(o.points),
+                o.closed,
+                o.origin,
+                o.edited,
+                o.connector,
+            )
             for i, o in enumerate(outlines)
         ],
     )

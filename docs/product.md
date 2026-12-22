@@ -10,7 +10,7 @@ For one household on its own network, with one printer. Users can draw and use a
 2. The app shows the image with the detected outlines on top.
 3. Correct the outlines, or draw new ones over the image.
 4. Mark two points and enter the real distance between them.
-5. Select one or more shapes and generate. Each becomes its own cutter, and lines that touch are one shape.
+5. Select one or more shapes and generate. Each becomes its own cutter, and lines that touch are one shape. Shapes that don't touch can be connected into one cutter.
 6. Check the 3D preview, adjust parameters if needed, name it and save it to the library.
 7. Print it now, or leave it in the library.
 
@@ -42,6 +42,7 @@ For one household on its own network, with one printer. Users can draw and use a
 
 ### Cutters
 - **CUT-1** Generate a 3D model from an outline: a cutter around a closed one, or a knife along an open one. Outlines that touch become one cutter.
+- **CUT-7** Connect outlines that don't touch into one cutter, with connectors that don't cut. The app suggests them and the user can change them.
 - **CUT-2** Show the model in an interactive 3D preview.
 - **CUT-3** Adjust the cutter's parameters and regenerate it.
 - **CUT-4** Save cutters to a library; browse, rename, reopen and delete them.

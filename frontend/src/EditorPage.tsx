@@ -15,6 +15,7 @@ import {
   connectedShapes,
   drawnOutline,
   joinOutlines,
+  newConnector,
   type Point,
   selfCrossings,
   size,
@@ -64,7 +65,7 @@ export function EditorPage({ id }: { id: string }) {
   );
 }
 
-const TOOLS: Exclude<Tool, "calibrate">[] = ["select", "freehand", "points"];
+const TOOLS: Exclude<Tool, "calibrate">[] = ["select", "freehand", "points", "connector"];
 
 function Editor({ initial, image }: { initial: Drawing; image: HTMLImageElement | null }) {
   const { t } = useTranslation();
@@ -176,11 +177,15 @@ function Editor({ initial, image }: { initial: Drawing; image: HTMLImageElement 
     () => connectedShapes(selected, drawing.join_distance),
     [selected, drawing.join_distance],
   );
-  const combined = selectedShapes.length === 1 && selected.length > 1;
+  // Connectors alone don't make a cutter
+  const cutters = selectedShapes.filter((shape) => shape.some((outline) => !outline.connector));
+  const cutting = selected.filter((outline) => !outline.connector);
+  const connected = cutting.length < selected.length;
+  const combined = cutters.length === 1 && selected.length > 1;
   const single = selected.length === 1 ? selected[0] : undefined;
   const point = selectedPoint && single?.id === selectedPoint.outline ? selectedPoint : null;
   const canDeletePoint = !!point && !!single && single.points.length > (single.closed ? 3 : 2);
-  const canJoin = selected.length === 2 && selected.every((outline) => !outline.closed);
+  const canJoin = selected.length === 2 && selected.every((outline) => !outline.closed && !outline.connector);
 
   function deletePoint() {
     if (!canDeletePoint || !single || !point) return;
@@ -196,8 +201,13 @@ function Editor({ initial, image }: { initial: Drawing; image: HTMLImageElement 
     setSelection([a.id]);
   }
   function addDrawn(outline: Outline) {
-    commit([...outlines, outline]);
-    setSelection([outline.id]);
+    const next = [...outlines, outline];
+    commit(next);
+    // With what a connector connects, since that is what becomes the cutter
+    const shape =
+      outline.connector &&
+      connectedShapes(next, drawing.join_distance).find((shape) => shape.includes(outline));
+    setSelection(shape ? shape.map(({ id }) => id) : [outline.id]);
   }
   function finishPlacing() {
     const outline = drawnOutline(placed, 0.01);
@@ -210,7 +220,24 @@ function Editor({ initial, image }: { initial: Drawing; image: HTMLImageElement 
   }
 
   const usable = selected.filter((outline) => !selfCrossings(outline).length);
-  const canMake = selected.length > 0 && usable.length === selected.length;
+  const canMake = cutters.length > 0 && usable.length === selected.length;
+
+  async function connect() {
+    setError(null);
+    setStarting(true);
+    try {
+      // The server suggests them for the saved outlines
+      if (!(await saver.flush())) throw new Error(t("editor.notSavedYet"));
+      const { connectors } = await api.suggestConnectors(id, selection);
+      const added = connectors.map(([a, b]) => newConnector(a, b));
+      if (added.length) commit([...outlines, ...added]);
+      setSelection([...selection, ...added.map((connector) => connector.id)]);
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setStarting(false);
+    }
+  }
 
   async function makeCutters() {
     setError(null);
@@ -219,7 +246,7 @@ function Editor({ initial, image }: { initial: Drawing; image: HTMLImageElement 
     if (await saver.flush()) {
       window.location.hash = newCuttersHref(
         id,
-        selectedShapes.map((shape) => shape.map((outline) => outline.id)),
+        cutters.map((shape) => shape.map((outline) => outline.id)),
       );
     } else {
       setError(t("editor.notSavedYet"));
@@ -300,6 +327,7 @@ function Editor({ initial, image }: { initial: Drawing; image: HTMLImageElement 
   }
 
   const closedCount = outlines.filter((outline) => outline.closed).length;
+  const openCount = outlines.filter((outline) => !outline.closed && !outline.connector).length;
 
   return (
     <div className="editor">
@@ -344,6 +372,7 @@ function Editor({ initial, image }: { initial: Drawing; image: HTMLImageElement 
         <ul className="legend">
           <li className="closed">{t("editor.legend.closed")}</li>
           <li className="open">{t("editor.legend.open")}</li>
+          <li className="connector">{t("editor.legend.connector")}</li>
           <li className="invalid">{t("editor.legend.invalid")}</li>
         </ul>
       </div>
@@ -426,34 +455,42 @@ function Editor({ initial, image }: { initial: Drawing; image: HTMLImageElement 
                     ? t("editor.selection.noOutlines")
                     : t("editor.selection.nothing", {
                         closed: closedCount,
-                        open: outlines.length - closedCount,
+                        open: openCount,
                       })}
                 </p>
               )}
-              {selected.length > 1 && (
-                <p>{t("editor.selection.count", { count: selected.length })}</p>
+              {selected.length > 1 && cutting.length > 0 && (
+                <p>{t("editor.selection.count", { count: cutting.length })}</p>
               )}
               {single && <OutlineInfo outline={single} mmPerPx={drawing.mm_per_px} />}
               {combined && (
                 <>
                   <SizeInfo
-                    points={selected.flatMap((outline) => outline.points)}
+                    points={cutting.flatMap((outline) => outline.points)}
                     mmPerPx={drawing.mm_per_px}
                   />
-                  <p className="hint">{t("editor.selection.combined")}</p>
+                  <p className="hint">{t(connected ? "editor.selection.connected" : "editor.selection.combined")}</p>
                 </>
               )}
               {selected.length > 1 && usable.length < selected.length && (
                 <p className="warn">{t("editor.selection.someUnusable")}</p>
               )}
-              {selected.length > 0 && (
+              {cutters.length > 0 && (
                 <button
                   className="primary"
                   disabled={locked || !canMake}
                   onClick={() => void makeCutters()}
                 >
-                  {t("editor.selection.make", { count: selectedShapes.length })}
+                  {t("editor.selection.make", { count: cutters.length })}
                 </button>
+              )}
+              {cutters.length > 1 && (
+                <>
+                  <button disabled={locked || !canMake} onClick={() => void connect()}>
+                    {t("editor.selection.connect")}
+                  </button>
+                  <p className="hint">{t("editor.selection.connectHint")}</p>
+                </>
               )}
               {selected.length > 0 && (
                 <div className="row">
@@ -462,7 +499,7 @@ function Editor({ initial, image }: { initial: Drawing; image: HTMLImageElement 
                       {t("editor.selection.onlyThis")}
                     </button>
                   )}
-                  {single && !single.closed && (
+                  {single && !single.closed && !single.connector && (
                     <button
                       disabled={locked || !canClose(single)}
                       onClick={() => replace(closeOutline(single))}
@@ -546,6 +583,7 @@ function SizeInfo({ points, mmPerPx }: { points: Point[]; mmPerPx: number | null
 
 function OutlineInfo({ outline, mmPerPx }: { outline: Outline; mmPerPx: number | null }) {
   const { t } = useTranslation();
+  if (outline.connector) return <p className="hint">{t("editor.outline.connector")}</p>;
   return (
     <>
       <SizeInfo points={outline.points} mmPerPx={mmPerPx} />

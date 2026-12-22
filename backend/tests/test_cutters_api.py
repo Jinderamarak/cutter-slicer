@@ -20,6 +20,7 @@ def outline(outline_id, points, closed=True):
         "closed": closed,
         "origin": "drawn",
         "edited": False,
+        "connector": False,
     }
 
 
@@ -214,6 +215,64 @@ def test_lines_that_almost_touch_become_one_cutter(client, tmp_path, drawing):
     save(client, client.get(f"/api/drawings/{drawing}").json(), [])
     (tmp_path / "cutters" / cutter["id"] / "model.stl").unlink()
     assert stl(client, cutter["id"]) == before
+
+
+def test_connecting_separate_shapes(client, tmp_path, drawing):
+    current = client.get(f"/api/drawings/{drawing}").json()
+    rim = outline("rim", [[100, 100], [600, 100], [600, 600], [100, 600]])
+    hub = outline("hub", [[300, 300], [400, 300], [400, 400], [300, 400]])
+    save(client, current, [rim, hub])
+    assert create(client, drawing, "rim", "hub").status_code == 422
+
+    url = f"/api/drawings/{drawing}/connectors"
+    found = client.post(url, json={"outline_ids": ["rim", "hub"]}).json()["connectors"]
+    assert len(found) == 3
+    assert client.post(url, json={"outline_ids": ["rim"]}).json() == {"connectors": []}
+    assert client.post(url, json={"outline_ids": ["rim", "nope"]}).status_code == 404
+    links = [
+        outline(f"link{i}", ends, closed=False) | {"connector": True}
+        for i, ends in enumerate(found)
+    ]
+    # An end that almost touches is extended, and other lines aren't extended to a connector
+    (x, y), end = found[0]
+    links[0]["points"] = [[x + 0.1 * (end[0] - x) / 5, y + 0.1 * (end[1] - y) / 5], end]
+    current = client.get(f"/api/drawings/{drawing}").json()
+    assert save(client, current, [rim, hub, *links]).status_code == 200
+    saved = client.get(f"/api/drawings/{drawing}").json()["outlines"]
+    assert [o["connector"] for o in saved] == [False, False, True, True, True]
+
+    cutter = create(client, drawing, "rim", "hub", "link0", "link1", "link2").json()
+    assert (cutter["width_mm"], cutter["height_mm"]) == pytest.approx((50, 50))
+    before = stl(client, cutter["id"])
+    (tmp_path / "cutters" / cutter["id"] / "model.stl").unlink()
+    assert stl(client, cutter["id"]) == before
+
+    only = create(client, drawing, "link0")
+    assert only.json()["detail"]["code"] == "onlyConnectors"
+
+    # Detecting again keeps them
+    client.post(f"/api/drawings/{drawing}/detect")
+    kept = finished(client, drawing)["outlines"]
+    assert [o["id"] for o in kept if o["connector"]] == ["link0", "link1", "link2"]
+
+
+def test_outlines_from_before_connectors(tmp_path, monkeypatch):
+    from cutter_slicer import db
+
+    with monkeypatch.context() as patch:
+        patch.setattr(db, "MIGRATIONS", db.MIGRATIONS[:6])
+        with db.Database(tmp_path / "app.db").connect() as con:
+            con.execute(
+                "INSERT INTO drawings (id, name, source, width, height, detection_state, created,"
+                " updated) VALUES ('old', 'Old', 'upload', 100, 100, 'done',"
+                " '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')"
+            )
+            con.execute(
+                "INSERT INTO outlines VALUES ('old', 'a', 0, '[[0, 0], [9, 9]]', 0, 'drawn', 0)"
+            )
+    with TestClient(create_app(Settings(data_dir=tmp_path))) as client:
+        (line,) = client.get("/api/drawings/old").json()["outlines"]
+        assert line["connector"] is False
 
 
 def test_deleting(client, tmp_path, drawing):

@@ -37,9 +37,10 @@ flowchart LR
 | **Outline** | One vector path on a drawing, either detected or drawn by the user |
 | **Closed / open** | Whether an outline's ends meet. A closed outline becomes a cutter around the shape, an open one a knife along the line |
 | **Shape** | An outline with all others that touch it. It becomes one cutter |
+| **Connector** | A line that holds shapes together as one cutter without cutting. It becomes a strip as high as the flange |
 | **Calibration** | Setting the drawing's scale in mm per pixel |
 | **Material** | The sheet being cut: rolled-out modelling clay |
-| **Cutter** | A library item: one or more vector outlines that touch, their scale and the parameters. The 3D model is generated from these |
+| **Cutter** | A library item: one or more vector outlines that touch or are connected, their scale and the parameters. The 3D model is generated from these |
 | **Blade** | The thin wall that cuts the material |
 | **Flange** | The wide rim the user presses on |
 | **Profile** | A complete PrusaSlicer config: printer, filament and print settings |

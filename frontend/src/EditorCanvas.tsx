@@ -17,13 +17,15 @@ import {
   drawnOutline,
   farthestPoints,
   nearestPoint,
+  newConnector,
   type Point,
   segments,
   selfCrossings,
   simplify,
+  snapToLines,
 } from "./geometry";
 
-export type Tool = "select" | "freehand" | "points" | "calibrate";
+export type Tool = "select" | "freehand" | "points" | "connector" | "calibrate";
 
 export interface SelectedPoint {
   outline: string;
@@ -60,6 +62,7 @@ const COLORS = {
   closed: "#1d5fd1",
   open: "#d9480f",
   invalid: "#c2185b",
+  connector: "#7048e8",
   selected: "#ffd43b",
   calibration: "#0b7a4b",
 };
@@ -75,6 +78,7 @@ type Gesture =
   | { kind: "pinch"; view: View; center: Point; spread: number }
   | { kind: "move"; outline: Outline; index: number; from: Point; moved: boolean; added: boolean }
   | { kind: "freehand"; points: Point[] }
+  | { kind: "connector"; from: Point }
   | { kind: "calibration"; index: number };
 
 const flat = (points: Point[]) => points.flat();
@@ -94,6 +98,7 @@ export function EditorCanvas(props: Props) {
   const [view, setView] = useState<View | null>(null);
   const [draft, setDraft] = useState<Outline | null>(null);
   const [stroke, setStroke] = useState<Point[]>([]);
+  const [connector, setConnector] = useState<Outline | null>(null);
   const [cursor, setCursor] = useState<Point | null>(null);
   const [spaceHeld, setSpaceHeld] = useState(false);
   const pointers = useRef(new Map<number, Point>());
@@ -187,6 +192,14 @@ export function EditorCanvas(props: Props) {
   const reach = (event: ReactPointerEvent) =>
     (event.pointerType === "mouse" ? HIT.mouse : HIT.touch) / scale;
 
+  const snapped = (event: ReactPointerEvent) =>
+    snapToLines(toImage(onScreen(event)), outlines, reach(event) * 1.5);
+  /** Where a dragged point goes: the ends of a connector hold on to lines */
+  const dragged = (event: ReactPointerEvent, outline: Outline, index: number) =>
+    outline.connector && (index === 0 || index === outline.points.length - 1)
+      ? snapped(event)
+      : toImage(onScreen(event));
+
   const single =
     selection.length === 1 ? outlines.find((outline) => outline.id === selection[0]) : undefined;
   const editing = tool === "select" && !locked ? single : undefined;
@@ -226,6 +239,7 @@ export function EditorCanvas(props: Props) {
       // A second finger means zooming, so drop whatever the first one began
       setDraft(null);
       setStroke([]);
+      setConnector(null);
       startPinch();
       return;
     }
@@ -247,6 +261,10 @@ export function EditorCanvas(props: Props) {
     if (tool === "freehand") {
       gesture.current = { kind: "freehand", points: [at] };
       setStroke([at]);
+      return;
+    }
+    if (tool === "connector") {
+      gesture.current = { kind: "connector", from: snapped(event) };
       return;
     }
     if (tool === "calibrate") {
@@ -333,7 +351,10 @@ export function EditorCanvas(props: Props) {
         if (current.moved)
           setDraft({
             ...current.outline,
-            points: current.outline.points.with(current.index, toImage(screen)),
+            points: current.outline.points.with(
+              current.index,
+              dragged(event, current.outline, current.index),
+            ),
             edited: true,
           });
         return;
@@ -345,6 +366,9 @@ export function EditorCanvas(props: Props) {
         }
         return;
       }
+      case "connector":
+        setConnector(newConnector(current.from, snapped(event)));
+        return;
       case "calibration":
         props.onCalibration(props.calibration.with(current.index, toImage(screen)));
     }
@@ -368,7 +392,10 @@ export function EditorCanvas(props: Props) {
         const outline = current.moved
           ? {
               ...current.outline,
-              points: current.outline.points.with(current.index, toImage(onScreen(event))),
+              points: current.outline.points.with(
+                current.index,
+                dragged(event, current.outline, current.index),
+              ),
               edited: true,
             }
           : current.outline;
@@ -381,15 +408,20 @@ export function EditorCanvas(props: Props) {
       if (cancelled) return;
       const outline = drawnOutline(simplify(current.points, 1 / scale), 16 / scale);
       if (outline) props.onDrawn(outline);
+    } else if (current?.kind === "connector") {
+      setConnector(null);
+      const to = snapped(event);
+      if (!cancelled && distance(current.from, to) * scale > 2 * CLICK_SLACK)
+        props.onDrawn(newConnector(current.from, to));
     } else if (current?.kind === "pan" && current.click && !current.moved && !cancelled) {
       onClick(event, toImage(current.click));
     }
   }
 
-  function outlineAt(at: Point, within: number): Outline | null {
+  function outlineAt(at: Point, within: number, among = outlines): Outline | null {
     let hit: Outline | null = null;
     let nearest = within;
-    for (const outline of outlines) {
+    for (const outline of among) {
       const d = distanceToOutline(at, outline);
       if (d < nearest) {
         nearest = d;
@@ -409,19 +441,27 @@ export function EditorCanvas(props: Props) {
       props.onPlaced([...placed, at]);
     } else if (tool === "calibrate") {
       if (props.calibrateBy === "line") {
-        const line = outlineAt(at, reach(event));
+        const line = outlineAt(
+          at,
+          reach(event),
+          outlines.filter((outline) => !outline.connector),
+        );
         if (line) props.onCalibration(farthestPoints(line.points));
       } else if (props.calibration.length < 2) props.onCalibration([...props.calibration, at]);
     } else {
-      const hit = outlineAt(at, reach(event))?.id ?? null;
+      const outline = outlineAt(at, reach(event));
+      const hit = outline?.id ?? null;
       const toggle =
-        event.shiftKey || event.ctrlKey || event.metaKey || event.pointerType === "touch";
+        event.shiftKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        (event.pointerType === "touch" && !outline?.connector);
       if (hit === null) {
         props.onSelect(toggle && event.pointerType !== "touch" ? selection : [], null);
         return;
       }
       const shape = props.shapes.find((outlines) => outlines.some(({ id }) => id === hit));
-      const ids = event.altKey || !shape ? [hit] : shape.map(({ id }) => id);
+      const ids = event.altKey || !shape || outline?.connector ? [hit] : shape.map(({ id }) => id);
       const others = selection.filter((id) => !ids.includes(id));
       if (!toggle) props.onSelect(ids, null, hit);
       else if (selection.includes(hit)) props.onSelect(others, null);
@@ -467,7 +507,32 @@ export function EditorCanvas(props: Props) {
             )}
           </Layer>
           <Layer x={view.x} y={view.y} scaleX={scale} scaleY={scale} listening={false}>
+            {[...shown.filter((outline) => outline.connector), ...(connector ? [connector] : [])].map(
+              (outline) => (
+                <Line
+                  key={outline.id}
+                  points={flat(outline.points)}
+                  stroke={selection.includes(outline.id) ? COLORS.selected : COLORS.connector}
+                  strokeWidth={12}
+                  opacity={selection.includes(outline.id) ? 0.9 : 0.4}
+                  strokeScaleEnabled={false}
+                  lineJoin="round"
+                  lineCap="round"
+                />
+              ),
+            )}
             {shown.map((outline) => {
+              if (outline.connector)
+                return (
+                  <Line
+                    key={`${outline.id}-middle`}
+                    points={flat(outline.points)}
+                    stroke={COLORS.connector}
+                    strokeWidth={2}
+                    strokeScaleEnabled={false}
+                    lineJoin="round"
+                  />
+                );
               const crossings = selfCrossings(outline);
               const color = crossings.length
                 ? COLORS.invalid

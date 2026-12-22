@@ -46,6 +46,7 @@ MIN_SIZE = 15.0
 
 GRID = 0.001  # Coordinates are rounded to this, which keeps slivers out of the mesh
 ARC_SEGMENTS = 12  # per quarter circle
+MIN_OVERLAP = 0.3  # between the end of a connector and the inside of the wall
 ROUNDING = 0.02  # Ignored when looking for narrow places, since arcs are made of short lines
 
 
@@ -78,6 +79,7 @@ class CutterError(UserError):
 class Line(NamedTuple):
     points: Sequence[tuple[float, float]]
     closed: bool
+    connector: bool = False  # a strip as high as the flange, without a blade
 
 
 @dataclass
@@ -92,17 +94,23 @@ class Model:
 def generate(lines: Sequence[Line], mm_per_px: float, parameters: Parameters) -> Model:
     """A closed outline gives a cutter around the shape, an open one a knife along the line.
 
-    Several lines give one cutter around everything they enclose, with knives along the rest.
+    Several lines that touch give one cutter around everything they enclose, with knives along the
+    rest. Connectors hold lines that don't touch together.
     """
     parameters.check()
     # Image Y points down, so negating it gives the drawing as seen. Negating X mirrors it,
     # because the cutter is turned over before use.
     drawings = [-np.asarray(line.points, float) * mm_per_px for line in lines]
     drawn = drawings[0]
+    if all(line.connector for line in lines):
+        raise CutterError("onlyConnectors")
     if len(lines) > 1:
-        outline = _network(drawings, [line.closed for line in lines])
+        outline, connectors = _network(drawings, lines)
         blade = _walls(outline, parameters.blade_thickness)
         flange = _walls(outline, parameters.flange_width)
+        if connectors:
+            strips = [_strip(line, parameters.flange_width, outline, flange) for line in connectors]
+            flange = shapely.union_all([flange, *strips], grid_size=GRID)
         warnings = _line_warnings(blade, parameters.blade_thickness)
     elif lines[0].closed:
         outline = _piece(drawn)
@@ -142,13 +150,25 @@ def _line(drawn: np.ndarray) -> LineString:
     return _centred(_line_string(drawn))
 
 
-def _network(drawings: list[np.ndarray], closed: list[bool]) -> BaseGeometry:
-    """All lines together, split where they meet and centred on the origin."""
-    shapes = [
-        _polygon(drawn).exterior if is_closed else _line_string(drawn)
-        for drawn, is_closed in zip(drawings, closed, strict=True)
+def _network(
+    drawings: list[np.ndarray], lines: Sequence[Line]
+) -> tuple[BaseGeometry, list[BaseGeometry]]:
+    """All lines that cut together, split where they meet and centred on the origin, and the
+    connectors, which go with them."""
+    cutting = shapely.GeometryCollection(
+        [
+            _polygon(drawn).exterior if line.closed else _line_string(drawn)
+            for drawn, line in zip(drawings, lines, strict=True)
+            if not line.connector
+        ]
+    )
+    middle = _middle(cutting)
+    connectors = [
+        _moved(_line_string(drawn), middle)
+        for drawn, line in zip(drawings, lines, strict=True)
+        if line.connector
     ]
-    return shapely.union_all(_centred(shapely.GeometryCollection(shapes)).geoms, grid_size=GRID)
+    return shapely.union_all(_moved(cutting, middle).geoms, grid_size=GRID), connectors
 
 
 def _polygon(drawn: np.ndarray) -> Polygon:
@@ -167,19 +187,53 @@ def _line_string(drawn: np.ndarray) -> LineString:
 
 
 def _walls(network: BaseGeometry, thickness: float) -> Polygon | MultiPolygon:
-    """Outside of everything the lines enclose, so that it's cut to size, and centred on the
-    other lines."""
-    piece = shapely.union_all(shapely.polygonize([network]).geoms)
-    edge = shapely.MultiLineString([part.exterior for part in _polygons(piece)])
-    others = network.difference(edge)
-    return shapely.union_all(
-        [_ring(_grow(piece, thickness), piece), _grow(others, thickness / 2)], grid_size=GRID
-    )
+    """Outside of everything that lines which touch enclose, so that it's cut to size, and centred
+    on the other lines."""
+    walls = []
+    for lines in _touching_parts(network):
+        piece = shapely.union_all(shapely.polygonize([lines]).geoms)
+        edge = shapely.MultiLineString([part.exterior for part in _polygons(piece)])
+        others = lines.difference(edge)
+        walls += [_ring(_grow(piece, thickness), piece), _grow(others, thickness / 2)]
+    return shapely.union_all(walls, grid_size=GRID)
+
+
+def _strip(
+    connector: LineString, width: float, network: BaseGeometry, flange: BaseGeometry
+) -> BaseGeometry:
+    """Doesn't stick out into the opening behind a line that the connector holds on to."""
+    strip = _grow(connector, width / 2)
+    lines = shapely.union_all([strip.boundary, network.intersection(strip)], grid_size=GRID)
+    parts = shapely.get_parts(shapely.polygonize(shapely.get_parts(lines)))
+    behind = [
+        part
+        for part in parts
+        if part.intersection(connector).length < 0.05 and part.difference(flange).area > 0.01
+    ]
+    # Ends inside the wall, since an edge right on the blade's edge would leave slivers
+    return strip.difference(shapely.union_all(behind).buffer(MIN_OVERLAP))
+
+
+def _touching_parts(network: BaseGeometry) -> list[BaseGeometry]:
+    """The lines in groups that touch, give or take the rounding to the grid."""
+    areas = _polygons(network.buffer(GRID))
+    if len(areas) == 1:
+        return [network]
+    lines = shapely.get_parts(network)
+    return [shapely.MultiLineString(list(lines[shapely.intersects(area, lines)])) for area in areas]
 
 
 def _centred[Shape: BaseGeometry](shape: Shape) -> Shape:
+    return _moved(shape, _middle(shape))
+
+
+def _middle(shape: BaseGeometry) -> list[float]:
     left, bottom, right, top = shape.bounds
-    return shapely.transform(shape, lambda p: p - [(left + right) / 2, (bottom + top) / 2])
+    return [(left + right) / 2, (bottom + top) / 2]
+
+
+def _moved[Shape: BaseGeometry](shape: Shape, origin: list[float]) -> Shape:
+    return shapely.transform(shape, lambda p: p - origin)
 
 
 def _grow(outline: BaseGeometry, distance: float) -> Polygon | MultiPolygon:

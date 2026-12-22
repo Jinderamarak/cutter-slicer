@@ -6,7 +6,7 @@ import pytest
 import trimesh
 from PIL import Image
 from samples import Sheet
-from shapely import LineString, Polygon
+from shapely import LineString, Point, Polygon
 
 from cutter_slicer.detection import detect
 from cutter_slicer.geometry import PARAMETERS, CutterError, Line, Parameters, generate
@@ -413,3 +413,47 @@ def test_from_a_drawn_wheel_to_one_cutter():
     assert (model.width_mm, model.height_mm) == pytest.approx((80, 80), abs=0.4)
     assert model.warnings == []
     assert len(blade_of(model).interiors) == 4
+
+
+# --- Connectors --------------------------------------------------------------------------------
+
+
+def test_connectors_hold_shapes_together_without_cutting():
+    rim, hub, *spokes = wheel()
+    lines = [Line(*rim), Line(*hub), *(Line(points, False, True) for points, _ in spokes)]
+    model = generate(lines, 0.1, DEFAULTS)
+    assert (model.width_mm, model.height_mm) == pytest.approx((60, 60), abs=0.1)
+    assert model.warnings == []
+    solid = mesh(model)
+    assert solid.is_watertight
+    assert solid.extents == pytest.approx([70, 70, 15], abs=0.1)
+
+    def rings(height):
+        section = solid.section(plane_origin=[0, 0, height], plane_normal=[0, 0, 1])
+        return sorted(Polygon(loop[:, :2]).bounds[2] for loop in section.discrete)
+
+    # Two separate blades, both outside of their lines
+    assert rings(2.1) == pytest.approx([10, 11.2, 30, 31.2], abs=0.02)
+    # The flange has the inside of the hub and three openings between the connectors
+    assert len(rings(1)) == 5
+    # The connectors don't stick out into the inside of the hub
+    assert rings(1)[0] == pytest.approx(10, abs=0.02)
+    section = solid.section(plane_origin=[0, 0, 1], plane_normal=[0, 0, 1])
+    loops = [Polygon(loop[:, :2]) for loop in section.discrete]
+    hole = min(loops, key=lambda loop: loop.exterior.hausdorff_distance(Point(0, 0)))
+    assert hole.area == pytest.approx(math.pi * 10**2, rel=0.01)
+
+
+def test_a_connector_doesnt_change_the_size():
+    lines = [Line(*circle(0, 0, 100)), Line(*circle(400, 0, 100))]
+    model = generate([*lines, Line([(50, 0), (400, 300)], False, True),
+                      Line([(100, 0), (300, 0)], False, True)], 0.1, DEFAULTS)  # fmt: skip
+    assert (model.width_mm, model.height_mm) == pytest.approx((60, 20), abs=0.1)
+
+
+def test_connectors_that_dont_work():
+    connector = Line([(100, 0), (200, 0)], False, True)
+    with pytest.raises(CutterError, match="don't cut"):
+        generate([connector], 0.1, DEFAULTS)
+    with pytest.raises(CutterError, match="No solid model"):
+        generate([Line(*circle(0, 0, 100)), Line(*circle(500, 0, 100)), connector], 0.1, DEFAULTS)

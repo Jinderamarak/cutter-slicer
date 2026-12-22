@@ -3,7 +3,7 @@ import { api, ApiError, type Drawing, type Outline } from "./api";
 import { Saver } from "./saver";
 
 const outlines = (x: number): Outline[] => [
-  { id: "a", points: [[0, 0], [x, 1]], closed: false, origin: "drawn", edited: false },
+  { id: "a", points: [[0, 0], [x, 1]], closed: false, origin: "drawn", edited: false, connector: false },
 ];
 
 beforeEach(() => void vi.useFakeTimers());

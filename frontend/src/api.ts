@@ -88,6 +88,11 @@ export const api = {
   detect: (id: string) => request<Drawing>("POST", `${drawing(id)}/detect`),
   saveOutlines: (id: string, version: number, outlines: Outline[]) =>
     request<Schemas["SavedOutlines"]>("PUT", `${drawing(id)}/outlines`, { version, outlines }),
+  /** Suggests connectors that would make one cutter of the outlines, from end to end */
+  suggestConnectors: (id: string, outlineIds: string[]) =>
+    request<Schemas["Connectors"]>("POST", `${drawing(id)}/connectors`, {
+      outline_ids: outlineIds,
+    }),
   calibrate: (id: string, calibration: Calibration) =>
     request<Drawing>("PUT", `${drawing(id)}/calibration`, calibration),
   imageUrl: (id: string) => `/api${drawing(id)}/image`,

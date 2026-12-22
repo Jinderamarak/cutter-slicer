@@ -23,11 +23,15 @@ class Outline(BaseModel):
     closed: bool
     origin: Literal["detected", "drawn"]
     edited: bool
+    # Holds the shapes it touches together as one cutter, without cutting
+    connector: bool = False
 
     @model_validator(mode="after")
     def check_closed(self) -> "Outline":
         if self.closed and len(self.points) < 3:
             raise ValueError("A closed outline needs at least 3 points")
+        if self.closed and self.connector:
+            raise ValueError("A connector can't be closed")
         return self
 
 
@@ -151,6 +155,16 @@ class PreviewRequest(BaseModel):
         if given != ((self.cutter_id is None,) * 2):
             raise ValueError("Give either drawing_id and outline_ids, or cutter_id")
         return self
+
+
+class ConnectorsRequest(BaseModel):
+    outline_ids: OutlineIds
+
+
+class Connectors(BaseModel):
+    """Suggested connectors that would make one cutter of the outlines, from end to end."""
+
+    connectors: list[tuple[Point, Point]]
 
 
 class Preview(BaseModel):

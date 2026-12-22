@@ -80,6 +80,10 @@
       "points": {
         "label": "Kreslit body",
         "hint": "Klikáním umisťujte body. Kliknutím na první bod obrys uzavřete, dvojklikem ho necháte otevřený."
+      },
+      "connector": {
+        "label": "Kreslit spojku",
+        "hint": "Táhněte z jednoho tvaru na druhý a spojte je do jednoho vykrajovátka. Spojka je jen tak vysoká jako lem, takže neřeže."
       }
     },
     "finishOpen": "Dokončit jako otevřený obrys",
@@ -116,6 +120,9 @@
       "count_other": "{{count}} obrysů",
       "someUnusable": "Z uzavřených obrysů, které se kříží, nelze vytvořit vykrajovátka.",
       "combined": "Tyto čáry se dotýkají, takže z nich bude jedno vykrajovátko. Jeho vnější okraj odpovídá kresbě a vnitřní břity jsou uprostřed čar.",
+      "connected": "Spojky drží tyto čáry pohromadě jako jedno vykrajovátko. Jsou jen tak vysoké jako lem, takže neřežou. Kliknutím spojku vyberete a můžete ji posunout nebo smazat.",
+      "connect": "Spojit do jednoho vykrajovátka",
+      "connectHint": "Přidá mezi tvary spojky, které je drží pohromadě, ale neřežou. Potom je můžete upravit.",
       "onlyThis": "Jen tato čára",
       "make_one": "Vytvořit vykrajovátko",
       "make_few": "Vytvořit {{count}} vykrajovátka",
@@ -128,6 +135,7 @@
       "delete_other": "Smazat obrysy"
     },
     "outline": {
+      "connector": "Spojka. Drží tvary pohromadě jako jedno vykrajovátko, ale neřeže. Posunete ji tažením za konce.",
       "open": "Otevřený. Vykrajovátko bude nůž, který řeže podél této čáry. Chcete-li místo toho vykrojit tvar, obrys uzavřete. Jeho dva konce se spojí rovnou čarou.",
       "crossing": "Tento obrys se na označených místech kříží, takže z něj nelze vytvořit vykrajovátko. Opravíte ho posunutím nebo smazáním bodů.",
       "closed": "Uzavřený."
@@ -142,6 +150,7 @@
       "detectAgainHint": "Obrysy, které jste nakreslili nebo upravili, zůstanou zachované."
     },
     "legend": {
+      "connector": "Spojka",
       "closed": "Uzavřený",
       "open": "Otevřený",
       "invalid": "Kříží se"

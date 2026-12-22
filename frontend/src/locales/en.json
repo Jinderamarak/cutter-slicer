@@ -80,6 +80,10 @@
       "points": {
         "label": "Draw points",
         "hint": "Click to place points. Click the first point to close the outline, or double-click to leave it open."
+      },
+      "connector": {
+        "label": "Draw connector",
+        "hint": "Drag from one shape to another to hold them together as one cutter. A connector is as low as the flange, so it doesn't cut."
       }
     },
     "finishOpen": "Finish as open outline",
@@ -115,6 +119,9 @@
       "count_other": "{{count}} outlines",
       "someUnusable": "Closed outlines that cross themselves can't become cutters.",
       "combined": "These lines touch, so they become one cutter. Its outer edge follows the drawing, and the blades inside are centred on their lines.",
+      "connected": "Connectors hold these lines together as one cutter. They are as low as the flange, so they don't cut. Click one to move or delete it.",
+      "connect": "Connect into one cutter",
+      "connectHint": "Adds connectors between the shapes, which hold them together but don't cut. You can change them afterwards.",
       "onlyThis": "Only this line",
       "make_one": "Make cutter",
       "make_other": "Make {{count}} cutters",
@@ -125,6 +132,7 @@
       "delete_other": "Delete outlines"
     },
     "outline": {
+      "connector": "Connector. It holds shapes together as one cutter, but doesn't cut. Drag its ends to move it.",
       "open": "Open. The cutter will be a knife that cuts along this line. To cut out a shape instead, close the outline, which joins its two ends with a straight line.",
       "crossing": "This outline crosses itself at the marked places, so it can't become a cutter. Move or delete points to fix it.",
       "closed": "Closed."
@@ -139,6 +147,7 @@
       "detectAgainHint": "Keeps the outlines you have drawn or edited."
     },
     "legend": {
+      "connector": "Connector",
       "closed": "Closed",
       "open": "Open",
       "invalid": "Crosses itself"

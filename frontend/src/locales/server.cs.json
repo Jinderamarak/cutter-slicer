@@ -22,6 +22,7 @@
   "outlineCrosses": "Obrys se kříží nebo se sám sebe dotýká. Opravte ho v kresbě.",
   "outlineTooThin": "Část obrysu je příliš tenká. Opravte ji v kresbě.",
   "lineTooShort": "Čára nemá žádnou délku. Nakreslete delší.",
+  "onlyConnectors": "Spojky nic neřežou. Vyberte i nějaký tvar.",
   "noSolidModel": "Z tohoto obrysu nelze vytvořit souvislý model. Zkuste ho zjednodušit.",
   "modelDamaged": "Soubor s modelem je poškozený. Obnovíte ho změnou a uložením některého parametru.",
   "pieceSmall": "Řez je menší než {{size}} mm. Zkontrolujte velikost nastavenou v kresbě.",
