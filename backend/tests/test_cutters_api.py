@@ -1,0 +1,222 @@
+import base64
+import io
+
+import pytest
+import trimesh
+from fastapi.testclient import TestClient
+from test_drawings_api import finished, save, upload
+
+from cutter_slicer import geometry
+from cutter_slicer.app import create_app
+from cutter_slicer.config import Settings
+from cutter_slicer.geometry import CutterError, Range
+
+
+def outline(outline_id, points, closed=True):
+    return {
+        "id": outline_id,
+        "points": points,
+        "closed": closed,
+        "origin": "drawn",
+        "edited": False,
+    }
+
+
+OUTLINES = [
+    outline("square", [[100, 100], [500, 100], [500, 500], [100, 500]]),
+    outline("open", [[100, 100], [500, 100], [500, 500]], closed=False),
+    outline("crossed", [[0, 0], [400, 400], [400, 0], [0, 400]]),
+]
+
+
+@pytest.fixture
+def drawing(client):
+    drawing = finished(client, upload(client).json()["id"])
+    save(client, drawing, OUTLINES)
+    set_scale(client, drawing["id"], 0.1)
+    return drawing["id"]
+
+
+def set_scale(client, drawing_id, mm_per_px):
+    body = {"a": [0, 0], "b": [100, 0], "distance_mm": 100 * mm_per_px}
+    assert client.put(f"/api/drawings/{drawing_id}/calibration", json=body).status_code == 200
+
+
+def create(client, drawing_id, outline_id="square", **changes):
+    body = {"drawing_id": drawing_id, "outline_id": outline_id, "name": "Box"} | changes
+    return client.post("/api/cutters", json=body)
+
+
+def extents(stl: bytes):
+    return list(trimesh.load_mesh(io.BytesIO(stl), file_type="stl").extents)
+
+
+def stl(client, cutter_id):
+    response = client.get(f"/api/cutters/{cutter_id}/model.stl")
+    assert response.status_code == 200
+    return response.content
+
+
+def test_defaults(client):
+    defaults = client.get("/api/cutters/defaults").json()
+    assert defaults["blade_thickness"] == {"default": 1.2, "min": 0.6, "max": 3}
+    assert defaults.keys() == geometry.PARAMETERS.keys()
+
+
+def test_create_and_download(client, drawing):
+    response = create(client, drawing, name="Box: big/small", parameters={"total_height": 20})
+    assert response.status_code == 201
+    cutter = response.json()
+    assert (cutter["width_mm"], cutter["height_mm"]) == pytest.approx((40, 40))
+    assert cutter["parameters"]["total_height"] == 20
+    assert cutter["parameters"]["blade_thickness"] is None
+    assert cutter["error"] is None
+    assert cutter["warnings"] == []
+    url = f"/api/cutters/{cutter['id']}"
+    assert client.get(url).json() == cutter
+    assert client.get("/api/cutters").json() == [cutter]
+
+    response = client.get(f"{url}/model.stl")
+    assert "Box_%20big_small.stl" in response.headers["content-disposition"]
+    assert extents(response.content) == pytest.approx([50, 50, 20], abs=0.01)
+    assert client.get(f"{url}/thumbnail").headers["content-type"] == "image/png"
+
+
+@pytest.mark.parametrize(
+    ("outline_id", "parameters", "message"),
+    [
+        ("open", {}, "open"),
+        ("crossed", {}, "crosses"),
+        ("square", {"total_height": 100}, "between 8 and 40"),
+        ("square", {"flange_width": 2, "blade_thickness": 3}, "wider"),
+    ],
+)
+def test_what_cant_become_a_cutter(client, tmp_path, drawing, outline_id, parameters, message):
+    source = {"drawing_id": drawing, "outline_id": outline_id, "parameters": parameters}
+    for response in (
+        client.post("/api/cutters/preview", json=source),
+        create(client, drawing, outline_id, parameters=parameters),
+    ):
+        assert response.status_code == 422
+        assert message in response.json()["detail"]
+    assert client.get("/api/cutters").json() == []
+    assert list((tmp_path / "cutters").iterdir()) == []
+
+
+def test_a_scale_is_needed(client):
+    drawing = finished(client, upload(client).json()["id"])
+    save(client, drawing, OUTLINES)
+    response = create(client, drawing["id"])
+    assert response.status_code == 422
+    assert "size" in response.json()["detail"]
+
+
+def test_missing_things(client, drawing):
+    assert create(client, "nope").status_code == 404
+    assert create(client, drawing, "nope").status_code == 404
+    assert client.get("/api/cutters/nope").status_code == 404
+    assert client.get("/api/cutters/nope/model.stl").status_code == 404
+    assert client.delete("/api/cutters/nope").status_code == 404
+    assert create(client, drawing, parameters={"colour": 1}).status_code == 422
+    assert client.post("/api/cutters/preview", json={"drawing_id": drawing}).status_code == 422
+
+
+def test_preview_saves_nothing(client, drawing):
+    body = {"drawing_id": drawing, "outline_id": "square", "parameters": {"flange_width": 8}}
+    preview = client.post("/api/cutters/preview", json=body).json()
+    assert extents(base64.b64decode(preview["stl"])) == pytest.approx([56, 56, 15], abs=0.01)
+    assert client.get("/api/cutters").json() == []
+
+    cutter = create(client, drawing).json()
+    body = {"cutter_id": cutter["id"], "parameters": {"flange_width": 8}}
+    again = client.post("/api/cutters/preview", json=body).json()
+    assert again == preview
+    assert client.get(f"/api/cutters/{cutter['id']}").json() == cutter
+
+
+def test_change_and_reset_parameters(client, drawing):
+    cutter = create(client, drawing, parameters={"total_height": 20}).json()
+    url = f"/api/cutters/{cutter['id']}"
+    before = stl(client, cutter["id"])
+
+    # Renaming leaves the model alone
+    renamed = client.patch(url, json={"name": "Crate"}).json()
+    assert (renamed["name"], renamed["stl_hash"]) == ("Crate", cutter["stl_hash"])
+
+    changed = client.patch(url, json={"parameters": {"flange_width": 8}}).json()
+    assert changed["name"] == "Crate"
+    assert changed["stl_hash"] != cutter["stl_hash"]
+    assert extents(stl(client, cutter["id"])) == pytest.approx([56, 56, 15], abs=0.01)
+
+    # Parameters that don't work change nothing
+    assert client.patch(url, json={"parameters": {"flange_width": 99}}).status_code == 422
+    assert client.get(url).json() == changed
+
+    client.patch(url, json={"parameters": {"total_height": 20}})
+    assert stl(client, cutter["id"]) == before
+
+
+def test_a_cutter_keeps_its_own_outline_and_scale(client, drawing):
+    cutter = create(client, drawing).json()
+    current = client.get(f"/api/drawings/{drawing}").json()
+    save(client, current, [])
+    set_scale(client, drawing, 0.5)
+    url = f"/api/cutters/{cutter['id']}"
+    client.patch(url, json={"parameters": {"total_height": 30}})
+    assert extents(stl(client, cutter["id"])) == pytest.approx([50, 50, 30], abs=0.01)
+
+
+def test_deleting(client, tmp_path, drawing):
+    cutter = create(client, drawing).json()
+    response = client.delete(f"/api/drawings/{drawing}")
+    assert response.status_code == 409
+    assert '"Box"' in response.json()["detail"]
+    assert client.delete(f"/api/cutters/{cutter['id']}").status_code == 204
+    assert list((tmp_path / "cutters").iterdir()) == []
+    assert client.delete(f"/api/drawings/{drawing}").status_code == 204
+
+
+def test_a_new_default_applies_to_saved_cutters(client, drawing, monkeypatch):
+    follows = create(client, drawing).json()
+    chosen = create(client, drawing, parameters={"total_height": 20}).json()
+    monkeypatch.setitem(geometry.PARAMETERS, "total_height", Range(default=12, min=8, max=40))
+    assert extents(stl(client, follows["id"]))[2] == pytest.approx(12)
+    assert extents(stl(client, chosen["id"]))[2] == pytest.approx(20)
+    assert client.get(f"/api/cutters/{follows['id']}").json()["stl_hash"] != follows["stl_hash"]
+    assert client.get(f"/api/cutters/{chosen['id']}").json() == chosen
+
+
+def test_a_cutter_that_fails_later_stays_in_the_library(client, drawing, monkeypatch):
+    cutter = create(client, drawing).json()
+
+    def fail(*args):
+        raise CutterError("Doesn't work any more.")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(geometry, "GENERATOR_VERSION", 999)
+        patch.setattr(geometry, "generate", fail)
+        response = client.get(f"/api/cutters/{cutter['id']}/model.stl")
+        assert (response.status_code, response.json()["detail"]) == (422, "Doesn't work any more.")
+        (listed,) = client.get("/api/cutters").json()
+        assert listed["error"] == "Doesn't work any more."
+        assert listed["width_mm"] == pytest.approx(40)
+    # A later version that can make it again clears the error
+    assert client.get(f"/api/cutters/{cutter['id']}").json() == cutter
+
+
+def test_a_lost_model_file_is_made_again(client, tmp_path, drawing):
+    cutter = create(client, drawing).json()
+    path = tmp_path / "cutters" / cutter["id"] / "model.stl"
+    before = path.read_bytes()
+    path.unlink()
+    assert stl(client, cutter["id"]) == before
+
+
+def test_a_milestone_1_database_is_upgraded(tmp_path, monkeypatch):
+    from cutter_slicer import db
+
+    with monkeypatch.context() as patch:
+        patch.setattr(db, "MIGRATIONS", db.MIGRATIONS[:1])
+        db.Database(tmp_path / "app.db")
+    with TestClient(create_app(Settings(data_dir=tmp_path))) as client:
+        assert client.get("/api/cutters").json() == []

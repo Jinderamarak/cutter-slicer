@@ -21,6 +21,7 @@ One closed, valid outline plus a scale and parameters gives one watertight solid
 ```
 
 - **The drawn line is the inner face of the blade**, so the cut piece has the size of the drawing. Blade and flange grow outward from it.
+- Outward corners of the blade and flange are rounded, so the wall has the same thickness everywhere. The inner face keeps its sharp corners.
 - The centre stays open, so the material can be seen and the cut piece pushed out.
 - It prints with the flange on the bed and the blade pointing up, without supports.
 
@@ -66,6 +67,8 @@ Defaults, allowed ranges and warning limits are constants in one place in the ba
 - A notch is so narrow that the blade walls on its two sides merge, losing the detail.
 - Part of the shape is narrower than 3 mm, so the material may get stuck or tear.
 - The cutter is smaller than 15 mm on its longest side, which often means wrong calibration.
+
+Ordinary corners don't cause the first two warnings, but corners sharper than about 30° can, since they are just as narrow near the tip.
 
 There is no upper size limit. Bed size depends on the profile, so it is checked when [slicing](printing.md#slicing). A cutter too big for today's printer can still be made and kept.
 

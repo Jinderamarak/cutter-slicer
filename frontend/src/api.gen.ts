@@ -160,6 +160,111 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/cutters/defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Cutter Defaults */
+        get: operations["get_cutter_defaults"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cutters/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview Cutter */
+        post: operations["preview_cutter"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cutters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Cutters */
+        get: operations["list_cutters"];
+        put?: never;
+        /** Create Cutter */
+        post: operations["create_cutter"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cutters/{cutter_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Cutter */
+        get: operations["get_cutter"];
+        put?: never;
+        post?: never;
+        /** Delete Cutter */
+        delete: operations["delete_cutter"];
+        options?: never;
+        head?: never;
+        /** Update Cutter */
+        patch: operations["update_cutter"];
+        trace?: never;
+    };
+    "/api/cutters/{cutter_id}/model.stl": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Cutter Model */
+        get: operations["get_cutter_model"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cutters/{cutter_id}/thumbnail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Cutter Thumbnail */
+        get: operations["get_cutter_thumbnail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -186,6 +291,47 @@ export interface components {
             ];
             /** Distance Mm */
             distance_mm: number;
+        };
+        /** CreateCutterRequest */
+        CreateCutterRequest: {
+            /** Drawing Id */
+            drawing_id: string;
+            /** Outline Id */
+            outline_id: string;
+            /** Name */
+            name: string;
+            /** @default {} */
+            parameters: components["schemas"]["ParameterOverrides"];
+        };
+        /** Cutter */
+        Cutter: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Drawing Id */
+            drawing_id: string | null;
+            parameters: components["schemas"]["ParameterOverrides"];
+            /** Width Mm */
+            width_mm: number | null;
+            /** Height Mm */
+            height_mm: number | null;
+            /** Stl Hash */
+            stl_hash: string | null;
+            /** Warnings */
+            warnings: string[];
+            /** Error */
+            error: string | null;
+            /**
+             * Created
+             * Format: date-time
+             */
+            created: string;
+            /**
+             * Updated
+             * Format: date-time
+             */
+            updated: string;
         };
         /** Drawing */
         Drawing: {
@@ -286,6 +432,64 @@ export interface components {
             /** Edited */
             edited: boolean;
         };
+        /** ParameterDefaults */
+        ParameterDefaults: {
+            blade_thickness: components["schemas"]["ParameterRange"];
+            total_height: components["schemas"]["ParameterRange"];
+            flange_width: components["schemas"]["ParameterRange"];
+            flange_height: components["schemas"]["ParameterRange"];
+        };
+        /**
+         * ParameterOverrides
+         * @description Only the parameters the user changed. The others follow the defaults.
+         */
+        ParameterOverrides: {
+            /** Blade Thickness */
+            blade_thickness?: number | null;
+            /** Total Height */
+            total_height?: number | null;
+            /** Flange Width */
+            flange_width?: number | null;
+            /** Flange Height */
+            flange_height?: number | null;
+        };
+        /** ParameterRange */
+        ParameterRange: {
+            /** Default */
+            default: number;
+            /** Min */
+            min: number;
+            /** Max */
+            max: number;
+        };
+        /** Preview */
+        Preview: {
+            /**
+             * Stl
+             * @description Binary STL in print position, as base64
+             */
+            stl: string;
+            /** Width Mm */
+            width_mm: number;
+            /** Height Mm */
+            height_mm: number;
+            /** Warnings */
+            warnings: string[];
+        };
+        /**
+         * PreviewRequest
+         * @description From an outline of a drawing, or from an existing cutter.
+         */
+        PreviewRequest: {
+            /** Drawing Id */
+            drawing_id?: string | null;
+            /** Outline Id */
+            outline_id?: string | null;
+            /** Cutter Id */
+            cutter_id?: string | null;
+            /** @default {} */
+            parameters: components["schemas"]["ParameterOverrides"];
+        };
         /** RenameRequest */
         RenameRequest: {
             /** Name */
@@ -307,6 +511,12 @@ export interface components {
         Status: {
             /** Ok */
             ok: boolean;
+        };
+        /** UpdateCutterRequest */
+        UpdateCutterRequest: {
+            /** Name */
+            name?: string | null;
+            parameters?: components["schemas"]["ParameterOverrides"] | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -663,6 +873,265 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Drawing"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_cutter_defaults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParameterDefaults"];
+                };
+            };
+        };
+    };
+    preview_cutter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Preview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_cutters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cutter"][];
+                };
+            };
+        };
+    };
+    create_cutter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCutterRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cutter"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_cutter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cutter_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cutter"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_cutter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cutter_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_cutter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cutter_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCutterRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cutter"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_cutter_model: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cutter_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_cutter_thumbnail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cutter_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

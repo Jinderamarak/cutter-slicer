@@ -2,7 +2,7 @@
 
 A self-hosted web app that turns a drawing on paper into a 3D printed cutter for modelling clay. The [spec](docs/README.md) describes the whole product.
 
-**Status:** milestone 1 of the [roadmap](docs/roadmap.md). You can upload a drawing, correct or draw its outlines, and set its real size. Making cutters, slicing, printing and scanning come next.
+**Status:** milestone 2 of the [roadmap](docs/roadmap.md). You can upload a drawing, correct or draw its outlines, set its real size, and turn outlines into cutters with a 3D preview and STL download. Slicing, printing and scanning in the app come next.
 
 ## Run it
 

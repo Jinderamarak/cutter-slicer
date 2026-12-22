@@ -1,7 +1,8 @@
 import { type DragEvent, useCallback, useEffect, useRef, useState } from "react";
 import { api, type DrawingSummary, errorMessage } from "./api";
-import { drawingHref } from "./App";
-import { useDrawingEvents } from "./events";
+import { useServerEvents } from "./events";
+import { drawingHref } from "./links";
+import { Navigation } from "./Navigation";
 
 export function DrawingsPage() {
   const [drawings, setDrawings] = useState<DrawingSummary[] | null>(null);
@@ -14,7 +15,7 @@ export function DrawingsPage() {
     api.listDrawings().then(setDrawings, (e) => setError(errorMessage(e)));
   }, []);
   useEffect(load, [load]);
-  useDrawingEvents(load);
+  useServerEvents("drawing", load);
 
   async function upload(file: File | undefined) {
     if (!file || uploading) return;
@@ -68,6 +69,7 @@ export function DrawingsPage() {
         void upload(event.dataTransfer.files[0]);
       }}
     >
+      <Navigation current="drawings" />
       <h1>Drawings</h1>
 
       <section className={dragging ? "upload over" : "upload"}>

@@ -1,28 +1,35 @@
 import { useEffect, useRef } from "react";
 
-type Listener = (id: string | null) => void;
+type Kind = "drawing" | "cutter";
+type Listener = (kind: Kind, id: string | null) => void;
 
 const listeners = new Set<Listener>();
 let source: EventSource | null = null;
 
 function connect() {
   source = new EventSource("/api/events");
+  const kinds: Kind[] = ["drawing", "cutter"];
   // Changes may have been missed while disconnected, so everyone reloads
-  source.onopen = () => listeners.forEach((listener) => listener(null));
-  source.addEventListener("drawing", (event) => {
-    const { id } = JSON.parse(event.data) as { id: string };
-    listeners.forEach((listener) => listener(id));
-  });
+  source.onopen = () =>
+    listeners.forEach((listener) => kinds.forEach((kind) => listener(kind, null)));
+  for (const kind of kinds) {
+    source.addEventListener(kind, (event: MessageEvent<string>) => {
+      const { id } = JSON.parse(event.data) as { id: string };
+      listeners.forEach((listener) => listener(kind, id));
+    });
+  }
 }
 
-/** Calls back when a drawing changed on the server; with null when any may have changed. */
-export function useDrawingEvents(callback: Listener) {
+/** Calls back when one changed on the server; with null when any may have changed. */
+export function useServerEvents(kind: Kind, callback: (id: string | null) => void) {
   const latest = useRef(callback);
   useEffect(() => {
     latest.current = callback;
   });
   useEffect(() => {
-    const listener: Listener = (id) => latest.current(id);
+    const listener: Listener = (changed, id) => {
+      if (changed === kind) latest.current(id);
+    };
     listeners.add(listener);
     if (!source) connect();
     return () => {
@@ -32,5 +39,5 @@ export function useDrawingEvents(callback: Listener) {
         source = null;
       }
     };
-  }, []);
+  }, [kind]);
 }

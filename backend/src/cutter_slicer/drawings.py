@@ -59,8 +59,8 @@ class Drawings:
     def get(self, drawing_id: str) -> Drawing:
         with self.db.connect() as con:
             con.execute("BEGIN")  # one consistent view of both tables
-            row = _row(con, drawing_id)
-            outlines = _outlines(con, drawing_id)
+            row = read_row(con, drawing_id)
+            outlines = read_outlines(con, drawing_id)
         fields = dict(row)
         calibration = fields.pop("calibration")
         return Drawing(
@@ -71,7 +71,7 @@ class Drawings:
 
     def file(self, drawing_id: str, name: str) -> Path:
         with self.db.connect() as con:
-            row = _row(con, drawing_id)
+            row = read_row(con, drawing_id)
         path = self.files / row["id"] / name
         if not path.is_file():
             raise NotFound
@@ -91,13 +91,13 @@ class Drawings:
             (folder / "thumbnail.jpg").write_bytes(
                 images.as_jpeg(loaded.image, images.THUMBNAIL_SIDE, quality=80)
             )
-            now = _now()
+            created = now()
             with self.db.transaction() as con:
                 con.execute(
                     "INSERT INTO drawings (id, name, source, image_file, width, height,"
                     " detection_state, created, updated)"
                     " VALUES (?, ?, 'upload', ?, ?, ?, 'running', ?, ?)",
-                    (drawing_id, name, image_file, *loaded.image.size, now, now),
+                    (drawing_id, name, image_file, *loaded.image.size, created, created),
                 )
         except BaseException:
             shutil.rmtree(folder, ignore_errors=True)
@@ -112,7 +112,15 @@ class Drawings:
 
     def delete(self, drawing_id: str) -> None:
         with self.db.transaction() as con:
-            _row(con, drawing_id)
+            read_row(con, drawing_id)
+            cutters = con.execute(
+                "SELECT name FROM cutters WHERE drawing_id = ? ORDER BY name", (drawing_id,)
+            ).fetchall()
+            if cutters:
+                names = ", ".join(f'"{row["name"]}"' for row in cutters)
+                raise Conflict(
+                    f"These cutters were made from this drawing: {names}. Delete them first."
+                )
             con.execute("DELETE FROM drawings WHERE id = ?", (drawing_id,))
         shutil.rmtree(self.files / drawing_id, ignore_errors=True)
         self._changed(drawing_id)
@@ -131,7 +139,7 @@ class Drawings:
 
     def save_outlines(self, drawing_id: str, version: int, outlines: list[Outline]) -> int:
         with self.db.transaction() as con:
-            row = _row(con, drawing_id)
+            row = read_row(con, drawing_id)
             if row["detection_state"] == "running":
                 raise Conflict("Lines are being detected. Wait until that is finished.")
             if row["outlines_version"] != version:
@@ -142,7 +150,7 @@ class Drawings:
 
     def detect(self, drawing_id: str) -> Drawing:
         with self.db.transaction() as con:
-            row = _row(con, drawing_id)
+            row = read_row(con, drawing_id)
             if row["detection_state"] == "running":
                 raise Conflict("Lines are already being detected.")
             con.execute(
@@ -159,12 +167,14 @@ class Drawings:
     def _run_detection(self, drawing_id: str) -> None:
         try:
             with self.db.connect() as con:
-                row = _row(con, drawing_id)
+                row = read_row(con, drawing_id)
             image = images.load_image((self.files / drawing_id / row["image_file"]).read_bytes())
             found = _to_outlines(detection.detect(np.asarray(image.image)))
             with self.db.transaction() as con:
-                _row(con, drawing_id)
-                kept = [o for o in _outlines(con, drawing_id) if o.origin == "drawn" or o.edited]
+                read_row(con, drawing_id)
+                kept = [
+                    o for o in read_outlines(con, drawing_id) if o.origin == "drawn" or o.edited
+                ]
                 size = math.hypot(row["width"], row["height"])
                 _replace_outlines(con, drawing_id, kept + _without_copies(found, kept, size))
                 con.execute(
@@ -190,10 +200,10 @@ class Drawings:
 
     def _update(self, drawing_id: str, assignments: str, *values: object) -> None:
         with self.db.transaction() as con:
-            _row(con, drawing_id)
+            read_row(con, drawing_id)
             con.execute(
                 f"UPDATE drawings SET {assignments}, updated = ? WHERE id = ?",
-                (*values, _now(), drawing_id),
+                (*values, now(), drawing_id),
             )
         self._changed(drawing_id)
 
@@ -201,18 +211,18 @@ class Drawings:
         self.events.publish("drawing", id=drawing_id)
 
 
-def _now() -> str:
+def now() -> str:
     return datetime.now(UTC).isoformat()
 
 
-def _row(con: sqlite3.Connection, drawing_id: str) -> sqlite3.Row:
+def read_row(con: sqlite3.Connection, drawing_id: str) -> sqlite3.Row:
     row = con.execute("SELECT * FROM drawings WHERE id = ?", (drawing_id,)).fetchone()
     if row is None:
         raise NotFound
     return row
 
 
-def _outlines(con: sqlite3.Connection, drawing_id: str) -> list[Outline]:
+def read_outlines(con: sqlite3.Connection, drawing_id: str) -> list[Outline]:
     rows = con.execute(
         "SELECT * FROM outlines WHERE drawing_id = ? ORDER BY position", (drawing_id,)
     )
@@ -240,7 +250,7 @@ def _replace_outlines(con: sqlite3.Connection, drawing_id: str, outlines: list[O
     )
     con.execute(
         "UPDATE drawings SET outlines_version = outlines_version + 1, updated = ? WHERE id = ?",
-        (_now(), drawing_id),
+        (now(), drawing_id),
     )
 
 

@@ -5,6 +5,20 @@ export type Drawing = Schemas["Drawing"];
 export type DrawingSummary = Schemas["DrawingSummary"];
 export type Outline = Schemas["Outline"];
 export type Calibration = Schemas["Calibration"];
+export type Cutter = Schemas["Cutter"];
+export type Preview = Schemas["Preview"];
+export type ParameterDefaults = Schemas["ParameterDefaults"];
+export type ParameterOverrides = Cutter["parameters"];
+type ChangedParameters = Partial<ParameterOverrides>;
+
+export type PreviewSource = { drawing_id: string; outline_id: string } | { cutter_id: string };
+
+interface NewCutter {
+  drawing_id: string;
+  outline_id: string;
+  name: string;
+  parameters: ChangedParameters;
+}
 
 export class ApiError extends Error {
   constructor(
@@ -42,6 +56,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 }
 
 const drawing = (id: string) => `/drawings/${encodeURIComponent(id)}`;
+const cutter = (id: string) => `/cutters/${encodeURIComponent(id)}`;
 
 export const api = {
   listDrawings: () => request<DrawingSummary[]>("GET", "/drawings"),
@@ -60,6 +75,20 @@ export const api = {
     request<Drawing>("PUT", `${drawing(id)}/calibration`, calibration),
   imageUrl: (id: string) => `/api${drawing(id)}/image`,
   thumbnailUrl: (id: string) => `/api${drawing(id)}/thumbnail`,
+
+  cutterDefaults: () => request<ParameterDefaults>("GET", "/cutters/defaults"),
+  previewCutter: (source: PreviewSource & { parameters: ChangedParameters }) =>
+    request<Preview>("POST", "/cutters/preview", source),
+  listCutters: () => request<Cutter[]>("GET", "/cutters"),
+  createCutter: (body: NewCutter) => request<Cutter>("POST", "/cutters", body),
+  getCutter: (id: string) => request<Cutter>("GET", cutter(id)),
+  updateCutter: (id: string, changes: { name?: string; parameters?: ChangedParameters }) =>
+    request<Cutter>("PATCH", cutter(id), changes),
+  deleteCutter: (id: string) => request<void>("DELETE", cutter(id)),
+  modelUrl: (id: string) => `/api${cutter(id)}/model.stl`,
+  /** The hash is only there to load the picture again when the model changes */
+  cutterThumbnailUrl: (id: string, hash: string | null) =>
+    `/api${cutter(id)}/thumbnail?v=${hash?.slice(0, 12) ?? ""}`,
 };
 
 export function errorMessage(error: unknown): string {

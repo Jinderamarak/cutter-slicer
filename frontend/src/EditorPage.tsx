@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, type Drawing, errorMessage, type Outline } from "./api";
 import { EditorCanvas, type SelectedPoint, type Tool } from "./EditorCanvas";
-import { useDrawingEvents } from "./events";
+import { useServerEvents } from "./events";
 import {
   canClose,
   closeOutline,
@@ -13,6 +13,7 @@ import {
   size,
 } from "./geometry";
 import { change, type History, redo, startHistory, undo } from "./history";
+import { formatMm, newCuttersHref } from "./links";
 import { Saver, type SaveState } from "./saver";
 
 const MIN_CALIBRATION_PX = 20;
@@ -144,7 +145,7 @@ function Editor({ initial, image }: { initial: Drawing; image: HTMLImageElement 
       // Otherwise the event stream reconnects and this runs again
     }
   }, [id, saver]);
-  useDrawingEvents((changed) => {
+  useServerEvents("drawing", (changed) => {
     if (changed === null || changed === id) void checkDetection();
   });
 
@@ -197,6 +198,22 @@ function Editor({ initial, image }: { initial: Drawing; image: HTMLImageElement 
   function chooseTool(next: Tool) {
     if (tool === "points" && placed.length) finishPlacing();
     setTool(next);
+  }
+
+  const usable = selected.filter((outline) => outline.closed && !selfCrossings(outline).length);
+  const canMake =
+    selected.length > 0 && usable.length === selected.length && drawing.mm_per_px !== null;
+
+  async function makeCutters() {
+    setError(null);
+    setStarting(true);
+    // The server makes them from the saved outlines
+    if (await saver.flush()) {
+      window.location.hash = newCuttersHref(id, selection);
+    } else {
+      setError("Your changes aren't saved yet. Try again soon.");
+      setStarting(false);
+    }
   }
 
   const onKey = (event: KeyboardEvent) => {
@@ -399,6 +416,23 @@ function Editor({ initial, image }: { initial: Drawing; image: HTMLImageElement 
             )}
             {selected.length > 1 && <p>{selected.length} outlines</p>}
             {single && <OutlineInfo outline={single} mmPerPx={drawing.mm_per_px} />}
+            {selected.length > 1 && usable.length < selected.length && (
+              <p className="warn">
+                Only closed outlines that don't cross themselves can become cutters.
+              </p>
+            )}
+            {selected.length > 0 && (
+              <button
+                className="primary"
+                disabled={locked || !canMake}
+                onClick={() => void makeCutters()}
+              >
+                {selected.length > 1 ? `Make ${selected.length} cutters` : "Make cutter"}
+              </button>
+            )}
+            {usable.length > 0 && drawing.mm_per_px === null && (
+              <p className="warn">Set the size of the drawing first.</p>
+            )}
             {selected.length > 0 && (
               <div className="row">
                 {single && !single.closed && (
@@ -434,8 +468,8 @@ function Editor({ initial, image }: { initial: Drawing; image: HTMLImageElement 
               <span className="warn">Size not set. Use “Set size” before making a cutter.</span>
             ) : (
               <>
-                Whole image: {format(drawing.width * drawing.mm_per_px)} ×{" "}
-                {format(drawing.height * drawing.mm_per_px)} mm
+                Whole image: {formatMm(drawing.width * drawing.mm_per_px)} ×{" "}
+                {formatMm(drawing.height * drawing.mm_per_px)} mm
               </>
             )}
           </p>
@@ -472,7 +506,7 @@ function OutlineInfo({ outline, mmPerPx }: { outline: Outline; mmPerPx: number |
     <>
       {mmPerPx !== null && (
         <p className="size">
-          {format(width * mmPerPx)} × {format(height * mmPerPx)} mm
+          {formatMm(width * mmPerPx)} × {formatMm(height * mmPerPx)} mm
         </p>
       )}
       {!outline.closed ? (
@@ -486,7 +520,7 @@ function OutlineInfo({ outline, mmPerPx }: { outline: Outline; mmPerPx: number |
           delete points to fix it.
         </p>
       ) : (
-        <p className="hint">Closed. Can become a cutter.</p>
+        <p className="hint">Closed.</p>
       )}
     </>
   );
@@ -494,5 +528,3 @@ function OutlineInfo({ outline, mmPerPx }: { outline: Outline; mmPerPx: number |
 
 const calibrationPoints = ({ calibration }: Drawing): Point[] =>
   calibration ? [calibration.a, calibration.b] : [];
-
-const format = (value: number) => value.toFixed(1);

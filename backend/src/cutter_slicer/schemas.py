@@ -69,5 +69,88 @@ class SavedOutlines(BaseModel):
     version: int
 
 
+Millimetres = Annotated[float, Field(allow_inf_nan=False)]
+
+
+class ParameterOverrides(BaseModel):
+    """Only the parameters the user changed. The others follow the defaults."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    blade_thickness: Millimetres | None = None
+    total_height: Millimetres | None = None
+    flange_width: Millimetres | None = None
+    flange_height: Millimetres | None = None
+
+    def changed(self) -> dict[str, float]:
+        return self.model_dump(exclude_none=True)
+
+
+class ParameterRange(BaseModel):
+    default: float
+    min: float
+    max: float
+
+
+class ParameterDefaults(BaseModel):
+    blade_thickness: ParameterRange
+    total_height: ParameterRange
+    flange_width: ParameterRange
+    flange_height: ParameterRange
+
+
+class Cutter(BaseModel):
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
+    id: str
+    name: str
+    drawing_id: str | None
+    parameters: ParameterOverrides
+    # Size of the cut piece
+    width_mm: float | None
+    height_mm: float | None
+    stl_hash: str | None
+    warnings: list[str]
+    error: str | None
+    created: datetime
+    updated: datetime
+
+
+class PreviewRequest(BaseModel):
+    """From an outline of a drawing, or from an existing cutter."""
+
+    drawing_id: str | None = None
+    outline_id: str | None = None
+    cutter_id: str | None = None
+    parameters: ParameterOverrides = ParameterOverrides()
+
+    @model_validator(mode="after")
+    def check_source(self) -> "PreviewRequest":
+        given = (self.drawing_id is not None, self.outline_id is not None)
+        if given != ((self.cutter_id is None,) * 2):
+            raise ValueError("Give either drawing_id and outline_id, or cutter_id")
+        return self
+
+
+class Preview(BaseModel):
+    stl: Annotated[str, Field(description="Binary STL in print position, as base64")]
+    width_mm: float
+    height_mm: float
+    warnings: list[str]
+
+
+class CreateCutterRequest(BaseModel):
+    drawing_id: str
+    outline_id: str
+    name: Name
+    parameters: ParameterOverrides = ParameterOverrides()
+
+
+class UpdateCutterRequest(BaseModel):
+    name: Name | None = None
+    # Replaces all changed parameters, so leaving one out resets it to its default
+    parameters: ParameterOverrides | None = None
+
+
 class Status(BaseModel):
     ok: bool

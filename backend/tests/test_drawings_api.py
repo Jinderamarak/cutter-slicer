@@ -20,12 +20,6 @@ def png(rgb: np.ndarray) -> bytes:
 CIRCLE = png(Sheet(800, 600).circle(400, 300, 150).photo())
 
 
-@pytest.fixture
-def client(tmp_path):
-    with TestClient(create_app(Settings(data_dir=tmp_path))) as client:
-        yield client
-
-
 def upload(client, data=CIRCLE, name="My circle.png"):
     return client.post("/api/drawings", files={"image": (name, data)})
 

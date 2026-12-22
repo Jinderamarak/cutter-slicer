@@ -32,6 +32,25 @@ MIGRATIONS = [
         PRIMARY KEY (drawing_id, id)
     );
     """,
+    """
+    CREATE TABLE cutters (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        drawing_id TEXT REFERENCES drawings(id) ON DELETE SET NULL,
+        points TEXT NOT NULL,
+        mm_per_px REAL NOT NULL,
+        parameters TEXT NOT NULL,
+        model_key TEXT,
+        stl_hash TEXT,
+        width_mm REAL,
+        height_mm REAL,
+        warnings TEXT NOT NULL DEFAULT '[]',
+        error TEXT,
+        created TEXT NOT NULL,
+        updated TEXT NOT NULL
+    );
+    CREATE INDEX cutters_by_drawing ON cutters (drawing_id);
+    """,
 ]
 
 
