@@ -16,7 +16,7 @@ from .drawings import NotFound, now, read_outlines, read_row
 from .events import EventHub
 from .geometry import CutterError, Model, Parameters
 from .messages import Message
-from .schemas import Cutter
+from .schemas import Cutter, Outline
 
 
 class Cutters:
@@ -61,15 +61,17 @@ class Cutters:
     def preview_outline(
         self, drawing_id: str, outline_id: str, overrides: dict[str, float]
     ) -> Model:
-        points, mm_per_px = self._source(drawing_id, outline_id)
-        return geometry.generate(points, mm_per_px, Parameters.with_overrides(overrides))
+        outline, mm_per_px = self._source(drawing_id, outline_id)
+        return geometry.generate(
+            outline.points, mm_per_px, Parameters.with_overrides(overrides), outline.closed
+        )
 
     def preview_cutter(self, cutter_id: str, overrides: dict[str, float]) -> Model:
         with self.db.connect() as con:
             row = _row(con, cutter_id)
         return _generate(row, overrides)
 
-    def _source(self, drawing_id: str, outline_id: str) -> tuple[list, float]:
+    def _source(self, drawing_id: str, outline_id: str) -> tuple[Outline, float]:
         with self.db.connect() as con:
             con.execute("BEGIN")
             drawing = read_row(con, drawing_id)
@@ -77,11 +79,9 @@ class Cutters:
         outline = next((o for o in outlines if o.id == outline_id), None)
         if outline is None:
             raise NotFound
-        if not outline.closed:
-            raise CutterError("outlineOpen")
         if drawing["mm_per_px"] is None:
             raise CutterError("drawingWithoutSize")
-        return outline.points, drawing["mm_per_px"]
+        return outline, drawing["mm_per_px"]
 
     def _current(self, cutter_id: str) -> sqlite3.Row:
         """The cutter's row, after making its model again if that is outdated."""
@@ -130,8 +130,10 @@ class Cutters:
     def create(
         self, drawing_id: str, outline_id: str, name: str, overrides: dict[str, float]
     ) -> Cutter:
-        points, mm_per_px = self._source(drawing_id, outline_id)
-        model = geometry.generate(points, mm_per_px, Parameters.with_overrides(overrides))
+        outline, mm_per_px = self._source(drawing_id, outline_id)
+        model = geometry.generate(
+            outline.points, mm_per_px, Parameters.with_overrides(overrides), outline.closed
+        )
         cutter_id = str(uuid.uuid4())
         created = now()
         try:
@@ -139,13 +141,14 @@ class Cutters:
             with self.db.transaction() as con:
                 read_row(con, drawing_id)
                 con.execute(
-                    "INSERT INTO cutters (id, name, drawing_id, points, mm_per_px, parameters,"
-                    " created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    "INSERT INTO cutters (id, name, drawing_id, points, closed, mm_per_px,"
+                    " parameters, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     (
                         cutter_id,
                         name,
                         drawing_id,
-                        json.dumps(points),
+                        json.dumps(outline.points),
+                        outline.closed,
                         mm_per_px,
                         json.dumps(overrides),
                         created,
@@ -217,7 +220,9 @@ def _row(con: sqlite3.Connection, cutter_id: str) -> sqlite3.Row:
 
 def _generate(row: sqlite3.Row, overrides: dict[str, float]) -> Model:
     points = json.loads(row["points"])
-    return geometry.generate(points, row["mm_per_px"], Parameters.with_overrides(overrides))
+    return geometry.generate(
+        points, row["mm_per_px"], Parameters.with_overrides(overrides), bool(row["closed"])
+    )
 
 
 def _model_key(overrides: dict[str, float]) -> str:

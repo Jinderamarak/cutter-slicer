@@ -85,7 +85,6 @@ def test_create_and_download(client, drawing):
 @pytest.mark.parametrize(
     ("outline_id", "parameters", "message"),
     [
-        ("open", {}, "open"),
         ("crossed", {}, "crosses"),
         ("square", {"total_height": 100}, "between 8 and 40"),
         ("square", {"flange_width": 2, "blade_thickness": 3}, "wider"),
@@ -166,6 +165,24 @@ def test_a_cutter_keeps_its_own_outline_and_scale(client, drawing):
     assert extents(stl(client, cutter["id"])) == pytest.approx([50, 50, 30], abs=0.01)
 
 
+def test_an_open_line_becomes_a_knife(client, tmp_path, drawing):
+    body = {"drawing_id": drawing, "outline_id": "open"}
+    preview = client.post("/api/cutters/preview", json=body).json()
+    # Half the flange on each side of the 40 mm line
+    assert extents(base64.b64decode(preview["stl"])) == pytest.approx([45, 45, 15], abs=0.01)
+
+    cutter = create(client, drawing, "open").json()
+    assert (cutter["width_mm"], cutter["height_mm"]) == pytest.approx((40, 40))
+    before = stl(client, cutter["id"])
+    assert before == base64.b64decode(preview["stl"])
+    (tmp_path / "cutters" / cutter["id"] / "model.stl").unlink()
+    assert stl(client, cutter["id"]) == before
+
+    changes = {"parameters": {"flange_width": 8}}
+    client.patch(f"/api/cutters/{cutter['id']}", json=changes)
+    assert extents(stl(client, cutter["id"])) == pytest.approx([48, 48, 15], abs=0.01)
+
+
 def test_deleting(client, tmp_path, drawing):
     cutter = create(client, drawing).json()
     response = client.delete(f"/api/drawings/{drawing}")
@@ -221,3 +238,18 @@ def test_a_milestone_1_database_is_upgraded(tmp_path, monkeypatch):
         db.Database(tmp_path / "app.db")
     with TestClient(create_app(Settings(data_dir=tmp_path))) as client:
         assert client.get("/api/cutters").json() == []
+
+
+def test_cutters_from_before_open_lines_stay_closed(tmp_path, monkeypatch):
+    from cutter_slicer import db
+
+    with monkeypatch.context() as patch:
+        patch.setattr(db, "MIGRATIONS", db.MIGRATIONS[:4])
+        with db.Database(tmp_path / "app.db").connect() as con:
+            con.execute(
+                "INSERT INTO cutters (id, name, points, mm_per_px, parameters, created, updated)"
+                " VALUES ('old', 'Old', '[[0, 0], [400, 0], [400, 400], [0, 400]]', 0.1, '{}',"
+                " '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')"
+            )
+    with TestClient(create_app(Settings(data_dir=tmp_path))) as client:
+        assert extents(stl(client, "old")) == pytest.approx([50, 50, 15], abs=0.01)

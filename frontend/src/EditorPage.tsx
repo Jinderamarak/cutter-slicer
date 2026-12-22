@@ -194,7 +194,7 @@ function Editor({ initial, image }: { initial: Drawing; image: HTMLImageElement 
     setTool(next);
   }
 
-  const usable = selected.filter((outline) => outline.closed && !selfCrossings(outline).length);
+  const usable = selected.filter((outline) => !selfCrossings(outline).length);
   const canMake = selected.length > 0 && usable.length === selected.length;
 
   async function makeCutters() {
@@ -510,7 +510,7 @@ function OutlineInfo({ outline, mmPerPx }: { outline: Outline; mmPerPx: number |
         </p>
       )}
       {!outline.closed ? (
-        <p className="warn">{t("editor.outline.open")}</p>
+        <p className="hint">{t("editor.outline.open")}</p>
       ) : selfCrossings(outline).length ? (
         <p className="warn">{t("editor.outline.crossing")}</p>
       ) : (

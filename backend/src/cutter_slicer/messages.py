@@ -33,20 +33,24 @@ TEXTS = {
     "flangeHeight": "Flange height",
     "parameterRange": "{name} must be between {min:g} and {max:g} mm.",
     "flangeTooNarrow": "The flange must be wider than the blade is thick.",
-    "outlineOpen": "The outline is open. Close it in the drawing first.",
     "drawingWithoutSize": "The drawing has no size yet. Set it in the drawing first.",
     "outlineTooFewPoints": "The outline needs at least 3 points.",
     "outlineCrosses": "The outline crosses or touches itself. Correct it in the drawing.",
     "outlineTooThin": "Part of the outline is too thin. Correct it in the drawing.",
+    "lineTooShort": "The line has no length. Draw a longer one.",
     "noSolidModel": "No solid model can be made from this outline. Try to simplify it.",
     "modelDamaged": "The model's file is damaged. Change and save a parameter to renew it.",
-    "pieceSmall": "The cut piece is smaller than {size:g} mm. Check the size set in the drawing.",
+    "pieceSmall": "The cut is smaller than {size:g} mm. Check the size set in the drawing.",
     "notchNarrow": (
         "The outline has a notch so narrow that the blade walls on its two sides merge."
     ),
     "partNarrow": (
         "Part of the shape is narrower than {width:g} mm, so the material may get stuck or tear"
         " there."
+    ),
+    "lineClose": (
+        "Parts of the line are less than {width:g} mm apart, so the blade walls may merge or the"
+        " material may get stuck between them."
     ),
     # Profiles
     "configTooLarge": "The file is too large to be a PrusaSlicer config.",

@@ -113,7 +113,7 @@
       "nothing": "Nothing selected. {{closed}} closed, {{open}} open.",
       "count_one": "{{count}} outline",
       "count_other": "{{count}} outlines",
-      "someUnusable": "Only closed outlines that don't cross themselves can become cutters.",
+      "someUnusable": "Closed outlines that cross themselves can't become cutters.",
       "make_one": "Make cutter",
       "make_other": "Make {{count}} cutters",
       "close": "Close",
@@ -123,7 +123,7 @@
       "delete_other": "Delete outlines"
     },
     "outline": {
-      "open": "This outline is open, so it can't become a cutter. Close it to join its two ends with a straight line.",
+      "open": "Open. The cutter will be a knife that cuts along this line. To cut out a shape instead, close the outline, which joins its two ends with a straight line.",
       "crossing": "This outline crosses itself at the marked places, so it can't become a cutter. Move or delete points to fix it.",
       "closed": "Closed."
     },
@@ -144,13 +144,13 @@
   },
   "cutters": {
     "title": "Cutters",
-    "empty": "No cutters yet. Open a <a>drawing</a>, select a closed outline and press “Make cutter”."
+    "empty": "No cutters yet. Open a <a>drawing</a>, select an outline and press “Make cutter”."
   },
   "cutter": {
     "back": "Cutters",
     "notSaved": "Parameters not saved",
     "makingModel": "Making the model…",
-    "sizeHint": "Size of the cut piece",
+    "sizeHint": "Size of the cut",
     "downloadStl": "Download STL",
     "saveChanges": "Save changes",
     "discard": "Discard",
@@ -189,7 +189,7 @@
     },
     "flange_width": {
       "label": "Flange width",
-      "hint": "The rim you press on, from the inside of the blade",
+      "hint": "The rim you press on, including the blade",
       "reset": "Reset flange width to {{value}} mm"
     },
     "flange_height": {

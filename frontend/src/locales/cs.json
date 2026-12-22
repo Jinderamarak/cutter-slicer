@@ -114,7 +114,7 @@
       "count_one": "{{count}} obrys",
       "count_few": "{{count}} obrysy",
       "count_other": "{{count}} obrysů",
-      "someUnusable": "Vykrajovátka lze vytvořit jen z uzavřených obrysů, které se nekříží.",
+      "someUnusable": "Z uzavřených obrysů, které se kříží, nelze vytvořit vykrajovátka.",
       "make_one": "Vytvořit vykrajovátko",
       "make_few": "Vytvořit {{count}} vykrajovátka",
       "make_other": "Vytvořit {{count}} vykrajovátek",
@@ -126,7 +126,7 @@
       "delete_other": "Smazat obrysy"
     },
     "outline": {
-      "open": "Tento obrys je otevřený, takže z něj nelze vytvořit vykrajovátko. Uzavřením spojíte jeho dva konce rovnou čarou.",
+      "open": "Otevřený. Vykrajovátko bude nůž, který řeže podél této čáry. Chcete-li místo toho vykrojit tvar, obrys uzavřete. Jeho dva konce se spojí rovnou čarou.",
       "crossing": "Tento obrys se na označených místech kříží, takže z něj nelze vytvořit vykrajovátko. Opravíte ho posunutím nebo smazáním bodů.",
       "closed": "Uzavřený."
     },
@@ -147,13 +147,13 @@
   },
   "cutters": {
     "title": "Vykrajovátka",
-    "empty": "Zatím žádná vykrajovátka. Otevřete <a>kresbu</a>, vyberte uzavřený obrys a stiskněte „Vytvořit vykrajovátko“."
+    "empty": "Zatím žádná vykrajovátka. Otevřete <a>kresbu</a>, vyberte obrys a stiskněte „Vytvořit vykrajovátko“."
   },
   "cutter": {
     "back": "Vykrajovátka",
     "notSaved": "Parametry nejsou uložené",
     "makingModel": "Vytváření modelu…",
-    "sizeHint": "Velikost vykrojeného kusu",
+    "sizeHint": "Velikost řezu",
     "downloadStl": "Stáhnout STL",
     "saveChanges": "Uložit změny",
     "discard": "Zahodit",
@@ -195,7 +195,7 @@
     },
     "flange_width": {
       "label": "Šířka lemu",
-      "hint": "Okraj, na který tlačíte, měřeno od vnitřní strany čepele",
+      "hint": "Okraj, na který tlačíte, včetně čepele",
       "reset": "Obnovit šířku lemu na {{value}} mm"
     },
     "flange_height": {

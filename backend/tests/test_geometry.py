@@ -6,7 +6,7 @@ import pytest
 import trimesh
 from PIL import Image
 from samples import Sheet
-from shapely import Polygon
+from shapely import LineString, Polygon
 
 from cutter_slicer.detection import detect
 from cutter_slicer.geometry import PARAMETERS, CutterError, Parameters, generate
@@ -198,3 +198,83 @@ def test_from_photo_to_cutter():
     model = make(path.points)
     assert (model.width_mm, model.height_mm) == pytest.approx((60, 60), abs=0.3)
     assert model.warnings == []
+
+
+# --- Open lines --------------------------------------------------------------------------------
+
+
+def knife(points, scale=0.1, **overrides):
+    return generate(points, scale, Parameters.with_overrides(overrides), closed=False)
+
+
+def spiral(pitch, turns=3):
+    """A swirl whose turns are this many mm apart, at 0.1 mm per pixel"""
+    angles = np.linspace(0, 2 * np.pi * turns, 100 * turns)
+    radius = 60 + 10 * pitch * angles / (2 * np.pi)
+    return np.column_stack([radius * np.cos(angles), radius * np.sin(angles)])
+
+
+def test_the_blade_and_flange_are_centred_on_an_open_line():
+    model = knife([(100, 100), (500, 100)])
+    assert (model.width_mm, model.height_mm) == pytest.approx((40, 0))
+    assert model.warnings == []
+    solid = mesh(model)
+    assert solid.is_watertight
+    expected = np.array([[-22.5, -2.5, 0], [22.5, 2.5, 15]])
+    assert solid.bounds == pytest.approx(expected, abs=0.01)
+    for height, width in [(1.9, 5), (2.1, 1.2), (14.9, 1.2)]:
+        section = solid.section(plane_origin=[0, 0, height], plane_normal=[0, 0, 1])
+        assert section.bounds[:, 1] == pytest.approx([-width / 2, width / 2], abs=0.01)
+        assert section.bounds[:, 0] == pytest.approx([-20 - width / 2, 20 + width / 2], abs=0.01)
+
+
+def test_an_open_line_is_mirrored():
+    # An L, with its corner at the bottom left of the drawing
+    solid = mesh(knife([(100, 100), (100, 500), (300, 500)]))
+    section = solid.section(plane_origin=[0, 0, 10], plane_normal=[0, 0, 1])
+    (loop,) = section.discrete
+    blade = Polygon(loop[:, :2])
+    assert blade.buffer(0.01).covers(LineString([(10, 20), (10, -20), (-10, -20)]))
+
+
+@pytest.mark.parametrize(
+    "points",
+    [
+        spiral(8),
+        [(0, 0), (400, 400), (400, 0), (0, 400)],  # crosses itself
+        [(0, 0), (400, 0), (400, 400), (0, 400), (0, 0)],  # ends where it starts
+        [(0, 0), (100, 300), (200, 0), (300, 300), (400, 0)],
+        [(0, 0), (0, 0), (200, 10)],
+    ],
+)
+def test_open_lines_without_problems(points):
+    model = knife(points)
+    assert mesh(model).is_watertight
+    assert model.warnings == []
+
+
+def test_close_line_warning():
+    for pitch in (0.8, 2, 4):  # walls that merge, and walls with a narrow gap
+        model = knife(spiral(pitch, turns=4))
+        assert mesh(model).is_watertight
+        assert warned(model, "apart")
+    assert not warned(knife(spiral(4.5)), "apart")
+    assert warned(knife(spiral(4.5), blade_thickness=2), "apart")
+
+
+def test_short_lines():
+    assert warned(knife([(0, 0), (100, 0)]), "smaller")
+    for points in ([(5, 5), (5, 5)], [(5, 5)]):
+        with pytest.raises(CutterError, match="no length"):
+            knife(points)
+
+
+def test_wobbly_lines_always_give_a_solid():
+    random = np.random.default_rng(5)
+    for _ in range(40):
+        steps = random.normal(0, 25, (150, 2))
+        points = np.cumsum(np.cumsum(steps, axis=0) * 0.1, axis=0)
+        thickness = random.uniform(0.6, 3)
+        solid = mesh(knife(points, scale=random.uniform(0.03, 0.4), blade_thickness=thickness))
+        assert solid.is_watertight
+        assert solid.bounds[0][2] == 0

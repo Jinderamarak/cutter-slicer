@@ -1,8 +1,8 @@
 # Cutter geometry
 
-One closed, valid outline plus a scale and parameters gives one watertight solid.
+One valid outline plus a scale and parameters gives one watertight solid. A closed outline gives a cutter around the shape, and an open one gives a knife that cuts along the line.
 
-## Shape
+## Closed outline
 
 ```text
       cross-section of one wall, as printed
@@ -23,7 +23,30 @@ One closed, valid outline plus a scale and parameters gives one watertight solid
 - **The drawn line is the inner face of the blade**, so the cut piece has the size of the drawing. Blade and flange grow outward from it.
 - Outward corners of the blade and flange are rounded, so the wall has the same thickness everywhere. The inner face keeps its sharp corners.
 - The centre stays open, so the material can be seen and the cut piece pushed out.
-- It prints with the flange on the bed and the blade pointing up, without supports.
+
+## Open outline
+
+```text
+      cross-section, as printed
+
+             │██│          ─┬─
+             │██│ blade     │
+             │██│           │ total height
+             │██│           │
+        │████████████│ ─┬─  │
+        │████████████│  │ flange height
+    ────┴────────────┴──┴───┴─── print bed
+             ├──┤ blade thickness
+        ├────────────┤ flange width
+              ▲
+              drawn line = middle of the blade
+```
+
+- **The drawn line is the middle of the blade**, and the flange is centred on it, since neither side is the inside.
+- The ends are rounded, so the cut is half a blade thickness longer than the line at each end.
+- The line may cross or touch itself. The walls join there.
+
+Both kinds print with the flange on the bed and the blade pointing up, without supports.
 
 ## Mirroring
 
@@ -37,7 +60,7 @@ The model is therefore **mirrored left to right** compared with the drawing. The
 |---|---|---|
 | Blade thickness | 1.2 mm | 0.6–3 mm |
 | Total height, including flange | 15 mm | 8–40 mm |
-| Flange width, from the inner face | 5 mm | 2–15 mm |
+| Flange width, including the blade | 5 mm | 2–15 mm |
 | Flange height | 2 mm | 1–5 mm |
 
 Flange width must be greater than blade thickness. Defaults are starting values for modelling clay, to be tuned with test prints. Tougher materials are not a goal for v1.
@@ -50,25 +73,26 @@ Defaults, allowed ranges and warning limits are constants in one place in the ba
 
 1. Convert the outline from pixels to mm and flip the image's Y axis.
 2. Mirror it.
-3. Offset it outward by the blade thickness and subtract the original: the blade ring.
-4. Do the same with the flange width: the flange ring.
-5. Extrude both rings from the bed, to total height and flange height, and join them.
+3. Closed: offset it outward by the blade thickness and subtract the original. Open: offset the line by half the blade thickness to both sides. This is the blade.
+4. Do the same with the flange width: the flange.
+5. Extrude both from the bed, to total height and flange height, and join them.
 6. Centre the model on the origin and place it on Z = 0.
 
 ## Checks
 
 **Errors, no model is generated**
-- The outline is open or crosses itself.
+- A closed outline crosses itself, or an open one has no length.
 - The drawing has no scale.
 - A parameter is out of range.
 - The result isn't a single watertight solid.
 
 **Warnings, the user can continue**
-- A notch is so narrow that the blade walls on its two sides merge, losing the detail.
-- Part of the shape is narrower than 3 mm, so the material may get stuck or tear.
-- The cutter is smaller than 15 mm on its longest side, which often means wrong calibration.
+- Closed: a notch is so narrow that the blade walls on its two sides merge, losing the detail.
+- Closed: part of the shape is narrower than 3 mm, so the material may get stuck or tear.
+- Open: parts of the line are so close that their blade walls merge, or leave a gap under 3 mm where the material may get stuck.
+- The outline is smaller than 15 mm on its longest side, which often means wrong calibration.
 
-Ordinary corners don't cause the first two warnings, but corners sharper than about 30° can, since they are just as narrow near the tip.
+Ordinary corners and crossings don't cause the first three warnings, but corners sharper than about 30° can, since they are just as narrow near the tip.
 
 There is no upper size limit. Bed size depends on the profile, so it is checked when [slicing](printing.md#slicing). A cutter too big for today's printer can still be made and kept.
 

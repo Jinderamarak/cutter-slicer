@@ -106,6 +106,9 @@ MIGRATIONS = [
     CREATE INDEX prints_by_cutter ON prints (cutter_id);
     CREATE INDEX prints_by_slice ON prints (slice_id);
     """,
+    """
+    ALTER TABLE cutters ADD COLUMN closed INTEGER NOT NULL DEFAULT 1;
+    """,
 ]
 
 

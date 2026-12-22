@@ -35,7 +35,7 @@ Detection and slicing run in background jobs inside the backend, outside the req
 |---|---|
 | **Drawing** | id, name, image file (optional), source (`upload` / `scan`), width and height in px, `mm_per_px` (empty until calibrated), calibration points and distance, created, updated |
 | **Outline** | id, drawing, points in image px, closed, origin (`detected` / `drawn`), edited |
-| **Cutter** | id, name, drawing, outline snapshot in px, `mm_per_px` snapshot, parameter overrides, created, updated. Generated: STL file and hash, thumbnail, size of the cut piece, warnings, generation error |
+| **Cutter** | id, name, drawing, outline snapshot in px and whether it is closed, `mm_per_px` snapshot, parameter overrides, created, updated. Generated: STL file and hash, thumbnail, size of the cut, warnings, generation error |
 | **Profile** | id, name, default flag, current revision |
 | **Profile revision** | id, profile, number, config, PrusaSlicer version, bed shape, created |
 | **Slice** | id, cutter, STL hash, profile revision, PrusaSlicer version, state (`slicing` / `done` / `failed`), G-code file, estimated time and filament, error, created |

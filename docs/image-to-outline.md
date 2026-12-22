@@ -43,9 +43,9 @@ The image is the background, with outlines drawn on top.
 | Delete | Remove selected outlines |
 | Undo / redo | For all edits in the current session |
 
-Closed and open outlines differ in colour **and** line style. An open outline can't be selected for generation, and the editor explains why and offers **Close**.
+Closed and open outlines differ in colour **and** line style. Both can be made into cutters. For an open outline, the editor explains that it gives a knife along the line, and offers **Close** for cutting out a shape instead.
 
-A closed outline that crosses itself is marked invalid at the crossing, and can't be generated until it is fixed.
+A closed outline that crosses itself is marked invalid at the crossing, and can't be generated until it is fixed. An open one may cross itself.
 
 ## Calibration
 

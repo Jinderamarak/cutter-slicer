@@ -72,7 +72,7 @@ export function size(points: Point[]): { width: number; height: number } {
 
 const crossingsCache = new WeakMap<Outline, Point[]>();
 
-/** Where a closed outline crosses or touches itself. */
+/** Where a closed outline crosses or touches itself. Open ones may do so. */
 export function selfCrossings(outline: Outline): Point[] {
   if (!outline.closed) return [];
   let crossings = crossingsCache.get(outline);

@@ -35,10 +35,10 @@ flowchart LR
 |---|---|
 | **Drawing** | A saved set of vector outlines with a scale, and the uploaded or scanned image they came from |
 | **Outline** | One vector path on a drawing, either detected or drawn by the user |
-| **Closed / open** | Whether an outline's ends meet. Only closed outlines can become cutters |
+| **Closed / open** | Whether an outline's ends meet. A closed outline becomes a cutter around the shape, an open one a knife along the line |
 | **Calibration** | Setting the drawing's scale in mm per pixel |
 | **Material** | The sheet being cut: rolled-out modelling clay |
-| **Cutter** | A library item: one closed vector outline, its scale and its parameters. The 3D model is generated from these |
+| **Cutter** | A library item: one vector outline, its scale and its parameters. The 3D model is generated from these |
 | **Blade** | The thin wall that cuts the material |
 | **Flange** | The wide rim the user presses on |
 | **Profile** | A complete PrusaSlicer config: printer, filament and print settings |
