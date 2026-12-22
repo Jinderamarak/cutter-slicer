@@ -62,7 +62,8 @@ All under `/api`. FastAPI's generated OpenAPI schema is the detailed reference, 
 | `GET /printer` | Whether OctoPrint is configured, and whether a print can start now or why not |
 | `GET /drawings` | List saved drawings |
 | `POST /drawings` | Upload an image and start detection |
-| `POST /drawings/scan` | Scan and start detection |
+| `POST /drawings/scan` | Start a scan in the background. When it is done, it becomes a drawing and detection starts |
+| `GET /scanner` | Whether a scanner is configured, and the latest scan: running, done with its drawing, or why it failed |
 | `GET, PATCH, DELETE /drawings/{id}` | Read with outlines and detection status, rename, delete |
 | `GET /drawings/{id}/image` | Background image for the editor |
 | `GET /drawings/{id}/thumbnail` | Small picture for the list |
@@ -92,9 +93,11 @@ All under `/api`. FastAPI's generated OpenAPI schema is the detailed reference, 
 
 The rest of the app sees a scanner only as "return one page as an image, with its DPI". The v1 adapter uses **eSCL**, the driverless protocol of many network scanners, called directly over HTTPS. It has been tested from Docker with the target scanner: see [scanner.md](scanner.md) for the sequence and the cases to handle. Other adapters, such as SANE, can be added without changing the rest.
 
-The scanner does one job at a time and a page takes about 15 s, so a scan runs as a background job.
+The scanner does one job at a time and a page takes about 15 s, so a scan runs as a background job. Only the latest scan is known, and only in memory: a restart abandons a running scan and frees the scanner.
 
 With no scanner configured, the **Scan** button is hidden. If the configured scanner is unreachable, the user gets an error and can upload instead.
+
+The scale comes from the scan resolution, but only if the size of the image confirms it. Otherwise the drawing has no scale and must be calibrated, because a wrong scale is worse than none.
 
 ## Deployment
 
@@ -106,7 +109,7 @@ With no scanner configured, the **Scan** button is hidden. If the configured sca
 |---|---|---|
 | `OCTOPRINT_URL` | No | Enables printing |
 | `OCTOPRINT_API_KEY` | With the URL | OctoPrint access |
-| `SCANNER_URL` | No | Enables scanning. Base address, such as `https://scanner.local`; self-signed certificates are accepted |
+| `SCANNER_URL` | No | Enables scanning. Base address, such as `https://scanner.local`; self-signed certificates are accepted. Prefer an IP address, since `.local` names often don't work inside Docker |
 | `DATA_DIR` | No | Defaults to `/data` |
 | `PRUSA_SLICER` | No | The PrusaSlicer program. Already set up in the image; useful for development |
 

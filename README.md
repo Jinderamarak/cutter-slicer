@@ -2,7 +2,7 @@
 
 A self-hosted web app that turns a drawing on paper into a 3D printed cutter for modelling clay. The [spec](docs/README.md) describes the whole product.
 
-**Status:** milestone 4 of the [roadmap](docs/roadmap.md). You can upload a drawing, correct or draw its outlines, set its real size, turn outlines into cutters with a 3D preview and STL download, slice them with your own PrusaSlicer profiles, and print them through OctoPrint. Scanning from the app comes next.
+**Status:** milestone 5 of the [roadmap](docs/roadmap.md), the last one planned for v1. You can upload or scan a drawing, correct or draw its outlines, set its real size, turn outlines into cutters with a 3D preview and STL download, slice them with your own PrusaSlicer profiles, and print them through OctoPrint.
 
 ## Run it
 
@@ -13,6 +13,8 @@ docker compose up -d --build
 Then open `http://<server>:8000`. Everything is stored in the `data` volume. There is no login, so keep it on your home network.
 
 To print from the app, copy `.env.example` to `.env`, fill in the address and API key of your OctoPrint, and run the command again. Without them, you can still download the G-code. If the app can't reach OctoPrint, the reason is on the **Prints** page and in `docker compose logs`.
+
+To scan from the app, set `SCANNER_URL` in the same file to the address of a network scanner that supports eSCL (also called AirScan), such as `https://192.168.1.50`. A fixed IP address is safest, because `.local` names often don't work inside Docker. If a scan fails, the reason is on the **Drawings** page and in the logs.
 
 ## Development
 

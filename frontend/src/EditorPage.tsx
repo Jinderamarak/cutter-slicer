@@ -470,6 +470,7 @@ function Editor({ initial, image }: { initial: Drawing; image: HTMLImageElement 
               <>
                 Whole image: {formatMm(drawing.width * drawing.mm_per_px)} ×{" "}
                 {formatMm(drawing.height * drawing.mm_per_px)} mm
+                {drawing.source === "scan" && !drawing.calibration && ", as scanned"}
               </>
             )}
           </p>

@@ -12,6 +12,7 @@ export type Profile = Schemas["Profile"];
 export type Slice = Schemas["Slice"];
 export type Print = Schemas["Print"];
 export type PrinterStatus = Schemas["PrinterStatus"];
+export type ScannerStatus = Schemas["ScannerStatus"];
 export type Status = Schemas["Status"];
 export type ParameterOverrides = Cutter["parameters"];
 type ChangedParameters = Partial<ParameterOverrides>;
@@ -71,6 +72,9 @@ export const api = {
     form.append("image", image);
     return request<Drawing>("POST", "/drawings", form);
   },
+  scanner: () => request<ScannerStatus>("GET", "/scanner"),
+  /** Runs in the background, see scanner() for the result */
+  scan: () => request<Schemas["Scan"]>("POST", "/drawings/scan"),
   getDrawing: (id: string) => request<Drawing>("GET", drawing(id)),
   renameDrawing: (id: string, name: string) => request<Drawing>("PATCH", drawing(id), { name }),
   deleteDrawing: (id: string) => request<void>("DELETE", drawing(id)),

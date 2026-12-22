@@ -9,6 +9,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Literal
 
 import numpy as np
 from shapely import LineString, unary_union
@@ -79,7 +80,13 @@ class Drawings:
 
     # --- Changing ---
 
-    def create(self, data: bytes, name: str) -> Drawing:
+    def create(
+        self,
+        data: bytes,
+        name: str,
+        source: Literal["upload", "scan"] = "upload",
+        mm_per_px: float | None = None,
+    ) -> Drawing:
         loaded = images.load_image(data)
         drawing_id = str(uuid.uuid4())
         folder = self.files / drawing_id
@@ -95,9 +102,18 @@ class Drawings:
             with self.db.transaction() as con:
                 con.execute(
                     "INSERT INTO drawings (id, name, source, image_file, width, height,"
-                    " detection_state, created, updated)"
-                    " VALUES (?, ?, 'upload', ?, ?, ?, 'running', ?, ?)",
-                    (drawing_id, name, image_file, *loaded.image.size, created, created),
+                    " mm_per_px, detection_state, created, updated)"
+                    " VALUES (?, ?, ?, ?, ?, ?, ?, 'running', ?, ?)",
+                    (
+                        drawing_id,
+                        name,
+                        source,
+                        image_file,
+                        *loaded.image.size,
+                        mm_per_px,
+                        created,
+                        created,
+                    ),
                 )
         except BaseException:
             shutil.rmtree(folder, ignore_errors=True)

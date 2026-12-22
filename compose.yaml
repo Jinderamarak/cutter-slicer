@@ -7,9 +7,10 @@ services:
     ports:
       - "8000:8000"
     environment:
-      # From the .env file, see .env.example. Without them, printing is off.
+      # From the .env file, see .env.example. Without them, printing or scanning is off.
       OCTOPRINT_URL: ${OCTOPRINT_URL:-}
       OCTOPRINT_API_KEY: ${OCTOPRINT_API_KEY:-}
+      SCANNER_URL: ${SCANNER_URL:-}
     volumes:
       - data:/data
 

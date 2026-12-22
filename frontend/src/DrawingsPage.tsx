@@ -3,6 +3,7 @@ import { api, type DrawingSummary, errorMessage } from "./api";
 import { useServerEvents } from "./events";
 import { drawingHref } from "./links";
 import { Navigation } from "./Navigation";
+import { ScanButton, ScanProblem, useScanner } from "./Scanning";
 
 export function DrawingsPage() {
   const [drawings, setDrawings] = useState<DrawingSummary[] | null>(null);
@@ -10,6 +11,7 @@ export function DrawingsPage() {
   const [uploading, setUploading] = useState(false);
   const [dragging, setDragging] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const scanner = useScanner();
 
   const load = useCallback(() => {
     api.listDrawings().then(setDrawings, (e) => setError(errorMessage(e)));
@@ -79,10 +81,16 @@ export function DrawingsPage() {
             Use a thin dark pen on plain white paper, and scan it or photograph it straight from
             above. JPEG or PNG, up to 25 MB.
           </p>
+          {scanner.configured && (
+            <p>To scan, lay the paper face down on the scanner's glass. The size is set for you.</p>
+          )}
         </div>
-        <button className="primary" disabled={uploading} onClick={() => input.current?.click()}>
-          {uploading ? "Uploading…" : "Upload image"}
-        </button>
+        <div className="row actions">
+          <ScanButton scanner={scanner} disabled={uploading} />
+          <button className="primary" disabled={uploading} onClick={() => input.current?.click()}>
+            {uploading ? "Uploading…" : "Upload image"}
+          </button>
+        </div>
         <input
           ref={input}
           type="file"
@@ -96,6 +104,7 @@ export function DrawingsPage() {
         />
       </section>
 
+      <ScanProblem scanner={scanner} />
       {error && (
         <p className="error" role="alert">
           {error}

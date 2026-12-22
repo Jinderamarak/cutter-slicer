@@ -148,6 +148,10 @@ nav a[aria-current] {
   flex: 1 1 18rem;
   max-width: 40rem;
 }
+.upload .actions {
+  flex: none;
+  align-items: center;
+}
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));

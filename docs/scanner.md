@@ -34,6 +34,7 @@ An A4 page at 300 DPI took 14–16 s in colour and 10 s in greyscale. The image 
 - **Fetch once.** After the image is delivered, asking again gives `503`, not `404`. Stop after the first image instead of asking for more pages.
 - **Always finish or cancel a job.** An abandoned job kept the scanner busy for about 30 s or more. `DELETE` freed it at once.
 - **HTTPS with a self-signed certificate.** Over HTTP, the capabilities request redirects to HTTPS, while status and scan jobs work on both. Use HTTPS throughout, and skip certificate checks for the scanner only.
+- **Old encryption.** Over HTTPS, the scanner only accepts TLS 1.2 with the RSA key exchange (`AES256-GCM-SHA384`). `curl` allows it, but Python's default settings refuse it with `SSLV3_ALERT_HANDSHAKE_FAILURE`, so the adapter uses OpenSSL's own cipher list.
 - **`Location` is an absolute URL.** Use only its path, with the configured host.
 - **Region units** are 1/300 inch whatever the resolution, so A4 is always 2480 × 3508.
 

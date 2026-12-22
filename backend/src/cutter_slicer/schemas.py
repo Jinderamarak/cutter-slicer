@@ -239,6 +239,25 @@ class PrinterStatus(BaseModel):
     details: str | None
 
 
+class Scan(BaseModel):
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
+    id: str
+    state: Literal["running", "done", "failed"]
+    # The result
+    drawing_id: str | None = None
+    # Why it failed, and the technical cause if there is one
+    error: str | None = None
+    details: str | None = None
+
+
+class ScannerStatus(BaseModel):
+    # False if scanning isn't set up on this server
+    configured: bool
+    # The latest one since the server started
+    scan: Scan | None
+
+
 class Status(BaseModel):
     ok: bool
     # None if PrusaSlicer isn't available

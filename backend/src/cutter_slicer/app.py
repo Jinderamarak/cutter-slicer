@@ -16,12 +16,14 @@ from .config import Settings
 from .cutters import Cutters
 from .db import Database
 from .drawings import Conflict, Drawings, NotFound
+from .escl import EsclScanner
 from .events import EventHub
 from .geometry import PARAMETERS, CutterError
 from .images import MAX_UPLOAD_BYTES, ImageError
 from .octoprint import OctoPrint
 from .prints import Prints
 from .profiles import Profiles
+from .scans import Scans
 from .schemas import (
     Calibration,
     CreateCutterRequest,
@@ -39,6 +41,8 @@ from .schemas import (
     RenameRequest,
     SavedOutlines,
     SaveOutlinesRequest,
+    Scan,
+    ScannerStatus,
     Slice,
     SliceRequest,
     Status,
@@ -76,10 +80,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.prints = prints
         app.state.events = events
         app.state.drawings = drawings
+        scanner = EsclScanner(settings.scanner_url) if settings.scanner_url else None
+        scans = Scans(scanner, drawings, events)
+        app.state.scans = scans
         drawings.start()
         slices.start()
         prints.start()
         yield
+        scans.stop()
         prints.stop()
         slices.stop()
         drawings.stop()
@@ -131,6 +139,10 @@ def _prints(request: Request) -> Prints:
     return request.app.state.prints
 
 
+def _scans(request: Request) -> Scans:
+    return request.app.state.scans
+
+
 def _slices(request: Request) -> Slices:
     return request.app.state.slices
 
@@ -162,6 +174,16 @@ def upload_drawing(request: Request, image: UploadFile) -> Drawing:
         return _drawings(request).create(data, name)
     except ImageError as error:
         raise HTTPException(422, str(error)) from error
+
+
+@router.get("/scanner")
+def get_scanner(request: Request) -> ScannerStatus:
+    return _scans(request).status()
+
+
+@router.post("/drawings/scan", status_code=202)
+def scan_drawing(request: Request) -> Scan:
+    return _scans(request).create()
 
 
 @router.get("/drawings/{drawing_id}")
