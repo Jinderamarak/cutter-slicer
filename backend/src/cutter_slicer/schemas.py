@@ -15,6 +15,8 @@ from .messages import Message
 Coordinate = Annotated[float, Field(ge=-1e6, le=1e6, allow_inf_nan=False)]
 Point = tuple[Coordinate, Coordinate]
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+Material = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
+NozzleSize = Annotated[float, Field(gt=0, le=5, allow_inf_nan=False)]
 
 
 class Outline(BaseModel):
@@ -192,7 +194,9 @@ class Profile(BaseModel):
 
     id: str
     name: str
-    is_default: bool
+    # What the profile is for, as entered by the user
+    material: str
+    nozzle_mm: float
     # Goes up each time the profile is replaced
     revision: int
     # The PrusaSlicer that exported it
@@ -206,7 +210,8 @@ class Profile(BaseModel):
 
 class UpdateProfileRequest(BaseModel):
     name: Name | None = None
-    is_default: bool | None = None
+    material: Material | None = None
+    nozzle_mm: NozzleSize | None = None
 
 
 class Slice(BaseModel):

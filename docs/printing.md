@@ -6,7 +6,9 @@ Profiles are tuned in desktop PrusaSlicer. The app only stores and uses them.
 
 1. In PrusaSlicer, select the printer, filament and print settings.
 2. Export with **File → Export → Export Config**.
-3. Upload the `.ini` file to the app and name it, for example "PLA 0.2 mm".
+3. Upload the `.ini` file to the app. Enter a name, the material and the nozzle size, for example "Fine", "PLA" and 0.4 mm. All three are required.
+
+The material and the nozzle size are how the print wizard finds the profile. They are what the user entered: the app doesn't compare them with the config, and changing them doesn't change the G-code. Materials that differ only in upper and lower case are the same one.
 
 On upload, the app:
 
@@ -17,7 +19,7 @@ On upload, the app:
 - Slices a small test cutter, and shows PrusaSlicer's error if that fails.
 - Reads the bed shape for the size check.
 
-Replacing a profile creates a new revision, so past prints still show what they used. Uploading the same config again changes nothing. One profile can be the default; the first one uploaded becomes it.
+Replacing a profile creates a new revision, so past prints still show what they used. Uploading the same config again changes nothing. The name, material and nozzle size can be edited without a new revision.
 
 ### Versions
 
@@ -37,7 +39,9 @@ prusa-slicer --export-gcode --load profile.ini --output cutter.gcode cutter.stl
 - Arguments are passed as a list, never through a shell.
 - G-code is reused when the same model, profile revision and PrusaSlicer version have been sliced before.
 - A slice interrupted by a restart becomes failed and isn't started again by itself, in case slicing caused the restart.
-- The estimated print time and filament use are read from the G-code and shown.
+- The estimated print time and filament use are read from the G-code and shown in the wizard.
+- If the cutter or profile changes while the wizard is open, the print must be calculated again, so that the user prints what they have checked.
+- The G-code that was calculated last can be downloaded under **More options**, as long as it isn't outdated.
 
 ## OctoPrint
 

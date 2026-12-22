@@ -52,15 +52,12 @@ export function PreviewInfo({ preview, error }: { preview: Preview | null; error
   if (!preview) return null;
   return (
     <>
-      <div>
-        <p className="size">
-          {t("common.sizeMm", {
-            width: formatMm(preview.width_mm),
-            height: formatMm(preview.height_mm),
-          })}
-        </p>
-        <p className="hint">{t("cutter.sizeHint")}</p>
-      </div>
+      <p className="size">
+        {t("common.sizeMm", {
+          width: formatMm(preview.width_mm),
+          height: formatMm(preview.height_mm),
+        })}
+      </p>
       {preview.warnings.map((warning) => (
         <p key={warning.text} className="warning">
           {serverText(warning)}

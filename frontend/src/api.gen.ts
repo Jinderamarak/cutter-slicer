@@ -514,6 +514,10 @@ export interface components {
         Body_upload_profile: {
             /** Name */
             name: string;
+            /** Material */
+            material: string;
+            /** Nozzle Mm */
+            nozzle_mm: number;
             /**
              * Config
              * Format: binary
@@ -845,8 +849,10 @@ export interface components {
             id: string;
             /** Name */
             name: string;
-            /** Is Default */
-            is_default: boolean;
+            /** Material */
+            material: string;
+            /** Nozzle Mm */
+            nozzle_mm: number;
             /** Revision */
             revision: number;
             /** Slicer Version */
@@ -967,8 +973,10 @@ export interface components {
         UpdateProfileRequest: {
             /** Name */
             name?: string | null;
-            /** Is Default */
-            is_default?: boolean | null;
+            /** Material */
+            material?: string | null;
+            /** Nozzle Mm */
+            nozzle_mm?: number | null;
         };
         /** ValidationError */
         ValidationError: {

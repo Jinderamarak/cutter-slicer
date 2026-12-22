@@ -16,14 +16,16 @@ For one household on its own network, with one printer. Users can draw and use a
 
 **Print from the library**
 
-1. Pick a cutter and press **Print**.
-2. Choose a profile and confirm that the printer's bed is clear.
-3. Follow slicing, upload and print progress in the app. Cancel if needed.
+1. Pick a cutter and press **Start Printing**. A wizard opens.
+2. Choose the material and the nozzle size. If several profiles match, choose one of them. Press **Calculate Print**.
+3. Check the estimated time and the filament weight and length, and continue.
+4. Confirm that the printer's bed is empty. The print starts.
+5. Follow the upload and print progress in the app. Cancel if needed.
 
 **Update a profile**
 
 1. Tune the settings in desktop PrusaSlicer and export the config.
-2. Upload the file as a new profile, or replace an existing one.
+2. Upload the file as a new profile and enter its material and nozzle size, or replace an existing one.
 
 ## Requirements (v1)
 
@@ -50,8 +52,8 @@ For one household on its own network, with one printer. Users can draw and use a
 - **CUT-6** Regenerate models from the saved vector outlines when parameters or defaults change.
 
 ### Printing
-- **PRT-1** Upload, name, replace and delete PrusaSlicer profiles.
-- **PRT-2** Slice a cutter on the server with a chosen profile.
+- **PRT-1** Upload, edit, replace and delete PrusaSlicer profiles. Each has a name, a material and a nozzle size.
+- **PRT-2** Slice a cutter on the server with a profile chosen by material and nozzle size, and show the estimates before printing. The app calls this "calculating the print".
 - **PRT-3** Send the G-code to OctoPrint and start the print.
 - **PRT-4** Show live print progress from OctoPrint.
 - **PRT-5** Cancel a print from the app.

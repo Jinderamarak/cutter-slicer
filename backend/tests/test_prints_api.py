@@ -455,7 +455,6 @@ def test_deleted_cutters_and_profiles_stay_in_the_history(
     assert client.delete(f"/api/profiles/{profile}").status_code == 204
     assert client.get("/api/profiles").json() == []
     other = upload_profile(client, "Other").json()
-    assert other["is_default"]
     assert client.delete(f"/api/cutters/{cutter}").status_code == 204
     assert client.get("/api/cutters").json() == []
     assert client.get(f"/api/cutters/{cutter}").status_code == 404

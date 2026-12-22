@@ -69,7 +69,7 @@ export function ParameterFields({ defaults, texts, onChange }: FieldsProps) {
                 inputMode="decimal"
                 value={text}
                 aria-invalid={wrong}
-                aria-describedby={`${name}-hint`}
+                aria-describedby={wrong ? `${name}-range` : undefined}
                 onChange={(event) => onChange({ ...texts, [name]: event.target.value })}
               />
               mm
@@ -88,14 +88,14 @@ export function ParameterFields({ defaults, texts, onChange }: FieldsProps) {
                 </button>
               )}
             </span>
-            <p id={`${name}-hint`} className={wrong ? "hint warn" : "hint"}>
-              {wrong
-                ? t("parameters.range", {
-                    min: min.toLocaleString(formatLocale()),
-                    max: max.toLocaleString(formatLocale()),
-                  })
-                : name !== "flange_height" && t(`parameters.${name}.hint`)}
-            </p>
+            {wrong && (
+              <p id={`${name}-range`} className="hint warn">
+                {t("parameters.range", {
+                  min: min.toLocaleString(formatLocale()),
+                  max: max.toLocaleString(formatLocale()),
+                })}
+              </p>
+            )}
           </div>
         );
       })}

@@ -22,6 +22,9 @@ type ChangedParameters = Partial<ParameterOverrides>;
 
 export type PreviewSource = { drawing_id: string; outline_ids: string[] } | { cutter_id: string };
 
+/** What the user says about a profile. The rest is in its config. */
+export type ProfileFields = Pick<Profile, "name" | "material" | "nozzle_mm">;
+
 interface NewCutter {
   drawing_id: string;
   outline_ids: string[];
@@ -114,9 +117,11 @@ export const api = {
 
   status: () => request<Status>("GET", "/status"),
   listProfiles: () => request<Profile[]>("GET", "/profiles"),
-  uploadProfile: (name: string, config: File) => {
+  uploadProfile: (fields: ProfileFields, config: File) => {
     const form = new FormData();
-    form.append("name", name);
+    form.append("name", fields.name);
+    form.append("material", fields.material);
+    form.append("nozzle_mm", String(fields.nozzle_mm));
     form.append("config", config);
     return request<Profile>("POST", "/profiles", form);
   },
@@ -125,13 +130,14 @@ export const api = {
     form.append("config", config);
     return request<Profile>("PUT", profile(id), form);
   },
-  updateProfile: (id: string, changes: { name?: string; is_default?: boolean }) =>
+  updateProfile: (id: string, changes: ProfileFields) =>
     request<Profile>("PATCH", profile(id), changes),
   deleteProfile: (id: string) => request<void>("DELETE", profile(id)),
 
   listSlices: (cutterId: string) => request<Slice[]>("GET", `${cutter(cutterId)}/slices`),
   slice: (cutterId: string, profileId: string) =>
     request<Slice>("POST", "/slices", { cutter_id: cutterId, profile_id: profileId }),
+  getSlice: (id: string) => request<Slice>("GET", `/slices/${encodeURIComponent(id)}`),
   printer: () => request<PrinterStatus>("GET", "/printer"),
   listPrints: () => request<Print[]>("GET", "/prints"),
   /** Only call this after the user has confirmed that the bed is clear */

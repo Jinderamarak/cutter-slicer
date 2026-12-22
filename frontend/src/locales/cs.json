@@ -164,15 +164,16 @@
     "back": "Vykrajovátka",
     "notSaved": "Parametry nejsou uložené",
     "makingModel": "Vytváření modelu…",
-    "sizeHint": "Velikost řezu",
     "downloadStl": "Stáhnout STL",
     "saveChanges": "Uložit změny",
     "discard": "Zahodit",
-    "drawing": "Kresba",
-    "drawingHint": "Toto vykrajovátko má vlastní kopii obrysu. Chcete-li změnit tvar nebo velikost, upravte kresbu a vytvořte nové vykrajovátko.",
-    "openDrawing": "Otevřít kresbu",
     "renamePrompt": "Název vykrajovátka",
-    "deleteConfirm": "Smazat vykrajovátko „{{name}}“? Tuto akci nelze vrátit zpět."
+    "deleteConfirm": "Smazat vykrajovátko „{{name}}“? Tuto akci nelze vrátit zpět.",
+    "print": "Začít tisk",
+    "more": "Další možnosti",
+    "downloadGcode": "Stáhnout G-code",
+    "gcodeProfile": "Naposledy vypočteno s profilem {{name}}.",
+    "noGcode": "Chcete-li získat G-code, nejdřív vypočtěte tisk pomocí „Začít tisk“."
   },
   "newCutters": {
     "back": "Kresba",
@@ -196,17 +197,14 @@
     "range": "Zadejte {{min}} až {{max}} mm.",
     "blade_thickness": {
       "label": "Tloušťka čepele",
-      "hint": "Tenčí krájí čistěji",
       "reset": "Obnovit tloušťku čepele na {{value}} mm"
     },
     "total_height": {
       "label": "Celková výška",
-      "hint": "Včetně lemu",
       "reset": "Obnovit celkovou výšku na {{value}} mm"
     },
     "flange_width": {
       "label": "Šířka lemu",
-      "hint": "Okraj, na který tlačíte, včetně čepele",
       "reset": "Obnovit šířku lemu na {{value}} mm"
     },
     "flange_height": {
@@ -222,34 +220,43 @@
     "printed": "Při tisku",
     "resetView": "Obnovit pohled"
   },
-  "slicing": {
-    "title": "Tisk",
+  "wizard": {
+    "title": {
+      "choose": "Čím budete tisknout?",
+      "check": "Zkontrolujte tisk",
+      "bed": "Je podložka tiskárny prázdná?"
+    },
     "noProfiles": "Nejdřív nahrajte <a>profil</a> z PrusaSliceru.",
     "profile": "Profil",
-    "download": "Stáhnout G-code",
-    "slice": "Slicovat",
-    "sliceAgain": "Slicovat znovu",
-    "slicing": "Slicování…",
-    "printTime": "Odhadovaná doba tisku",
+    "calculate": "Vypočítat tisk",
+    "calculating": "Výpočet tisku…",
+    "changed": "Vykrajovátko nebo profil se mezitím jinde změnily. Vypočítejte tisk znovu.",
+    "time": "Odhadovaná doba",
+    "weight": "Hmotnost filamentu",
+    "length": "Délka filamentu",
     "grams": "{{value}} g",
     "metres": "{{value}} m",
-    "filament": "{{amount}} filamentu"
-  },
-  "printing": {
+    "unknown": "Není známo",
+    "noPrinter": "Tisk není na tomto serveru nastavený. G-code najdete v části Další možnosti.",
     "showPrints": "Zobrazit tisky",
-    "bedClear": "Podložka tiskárny je prázdná",
-    "print": "Vytisknout",
+    "bedHint": "Podívejte se na tiskárnu a odstraňte z podložky vše, co na ní zůstalo. Tisk na starý výtisk může tiskárnu poškodit.",
+    "cancel": "Zrušit",
+    "back": "Zpět",
+    "close": "Zavřít",
+    "tryAgain": "Zkusit znovu",
+    "continue": "Pokračovat",
+    "start": "Ano, začít tisk",
     "starting": "Spouštění…"
   },
   "prints": {
     "title": "Tisky",
     "earlier": "Dřívější tisky",
     "cancelConfirm": "Zrušit tisk „{{name}}“? Nebude možné v něm pokračovat.",
-    "notConfigured": "Tisk není nastavený. Na serveru nastavte OCTOPRINT_URL a OCTOPRINT_API_KEY. I bez toho můžete vykrajovátka slicovat a stahovat G-code.",
+    "notConfigured": "Tisk není nastavený. Na serveru nastavte OCTOPRINT_URL a OCTOPRINT_API_KEY. I bez toho můžete tisk vypočítat a stáhnout G-code.",
     "ready": "Tiskárna je připravená.",
     "openCutter": "Chcete-li tisknout, otevřete <a>vykrajovátko</a>.",
     "cancelling": "Rušení…",
-    "slicing": "Slicování…",
+    "slicing": "Výpočet tisku…",
     "uploading": "Odesílání do tiskárny…",
     "paused": "Pozastaveno",
     "printing": "Tiskne se",
@@ -276,26 +283,28 @@
   },
   "profiles": {
     "title": "Profily",
-    "slicerVersion": "Server slicuje pomocí PrusaSliceru {{version}}.",
-    "noSlicer": "PrusaSlicer není na serveru dostupný, takže nelze nic slicovat.",
+    "slicerVersion": "Server počítá tisk pomocí PrusaSliceru {{version}}.",
+    "noSlicer": "PrusaSlicer není na serveru dostupný, takže nelze vypočítat žádný tisk.",
     "empty": "Zatím žádné profily.",
-    "default": "Výchozí",
     "bed": "Podložka {{width}} × {{depth}} mm",
     "fromVersion": "z PrusaSliceru {{version}}",
     "uploaded": "nahráno {{date}}",
     "replaced": "nahrazeno {{date}}",
-    "makeDefault": "Nastavit jako výchozí",
     "replace": "Nahradit",
     "working": "Pracuje se…",
     "replaceFile": "Nová konfigurace pro {{name}}",
-    "renamePrompt": "Název profilu",
     "deleteConfirm": "Smazat profil „{{name}}“ i G-code, který s ním byl vytvořen? Tuto akci nelze vrátit zpět.",
     "new": "Nový profil",
     "instructions": "V PrusaSliceru vyberte tiskárnu, filament a nastavení tisku. Pak použijte <strong>Soubor → Exportovat → Exportovat Konfiguraci</strong> a vyberte zde vzniklý soubor.",
-    "checking": "Kontrola zkušebním slicováním…",
+    "checking": "Kontrola zkušebním výpočtem tisku…",
     "save": "Uložit profil",
     "chooseFile": "Vybrat soubor",
     "chooseAnother": "Vybrat jiný soubor",
-    "file": "Konfigurace PrusaSliceru"
+    "file": "Konfigurace PrusaSliceru",
+    "material": "Materiál",
+    "nozzle": "Velikost trysky",
+    "edit": "Upravit",
+    "saveChanges": "Uložit změny",
+    "cancel": "Zrušit"
   }
 }

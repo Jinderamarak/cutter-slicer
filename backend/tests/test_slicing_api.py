@@ -6,12 +6,15 @@ from test_cutters_api import create as create_cutter
 from test_cutters_api import drawing  # noqa: F401
 from test_slicer import PROFILE, changed
 
+from cutter_slicer import db
 from cutter_slicer.app import create_app
 from cutter_slicer.config import Settings
 
 
-def upload(client, name="PLA", data=PROFILE):
-    return client.post("/api/profiles", data={"name": name}, files={"config": ("a.ini", data)})
+def upload(client, name="PLA", data=PROFILE, **changes):
+    fields = {"name": name, "material": "PLA", "nozzle_mm": "0.4"} | changes
+    fields = {key: value for key, value in fields.items() if value is not None}
+    return client.post("/api/profiles", data=fields, files={"config": ("a.ini", data)})
 
 
 def replace(client, profile_id, data):
@@ -56,26 +59,67 @@ def test_status_shows_the_version(client):
 
 def test_profiles(client):
     first = upload(client, "PLA 0.2").json()
-    assert first["is_default"]
+    assert (first["material"], first["nozzle_mm"]) == ("PLA", 0.4)
     assert first["revision"] == 1
     assert (first["bed_width_mm"], first["bed_depth_mm"]) == (200, 200)
     assert first["slicer_version"] == "2.9.6"
     assert first["warning"] is None
-    second = upload(client, "abs").json()
-    assert not second["is_default"]
+    second = upload(client, "strong", material=" ABS ", nozzle_mm="0.6").json()
+    assert (second["material"], second["nozzle_mm"]) == ("ABS", 0.6)
     assert client.get("/api/profiles").json() == [second, first]
 
     url = f"/api/profiles/{second['id']}"
-    assert client.patch(url, json={"name": "ABS", "is_default": True}).json()["name"] == "ABS"
-    defaults = {p["name"]: p["is_default"] for p in client.get("/api/profiles").json()}
-    assert defaults == {"ABS": True, "PLA 0.2": False}
-    assert client.patch(url, json={"is_default": False}).json()["is_default"] is False
+    renamed = client.patch(url, json={"name": "Stronger"}).json()
+    assert renamed == second | {"name": "Stronger"}
+    changes = {"material": "PETG", "nozzle_mm": 0.8}
+    assert client.patch(url, json=changes).json() == renamed | changes
 
     assert client.delete(url).status_code == 204
-    assert client.get("/api/profiles").json() == [first | {"is_default": False}]
+    assert client.get("/api/profiles").json() == [first]
     assert client.delete(url).status_code == 404
     assert client.patch(url, json={"name": "x"}).status_code == 404
     assert replace(client, second["id"], PROFILE).status_code == 404
+
+
+@pytest.mark.parametrize(
+    "wrong",
+    [
+        {"material": None},
+        {"material": " "},
+        {"nozzle_mm": None},
+        {"nozzle_mm": ""},
+        {"nozzle_mm": "0"},
+        {"nozzle_mm": "nan"},
+        {"nozzle_mm": "40"},
+    ],
+)
+def test_material_and_nozzle_are_required(client, wrong):
+    assert upload(client, **wrong).status_code == 422
+    assert client.get("/api/profiles").json() == []
+
+
+def test_profiles_are_sorted_by_material_nozzle_and_name(client):
+    for name, material, nozzle in [
+        ("b", "PLA", "0.4"),
+        ("A", "pla", "0.4"),
+        ("c", "PLA", "0.25"),
+        ("d", "ABS", "0.6"),
+    ]:
+        upload(client, name, material=material, nozzle_mm=nozzle)
+    assert [p["name"] for p in client.get("/api/profiles").json()] == ["d", "c", "A", "b"]
+
+
+def test_profiles_from_before_materials(tmp_path, monkeypatch):
+    with monkeypatch.context() as patch:
+        patch.setattr(db, "MIGRATIONS", db.MIGRATIONS[:7])
+        with db.Database(tmp_path / "app.db").transaction() as con:
+            con.execute(
+                "INSERT INTO profiles (id, name, is_default, created) VALUES ('a', 'Old', 1, '')"
+            )
+    with db.Database(tmp_path / "app.db").connect() as con:
+        row = con.execute("SELECT * FROM profiles").fetchone()
+    assert (row["name"], row["material"], row["nozzle_mm"]) == ("Old", "PLA", 0.4)
+    assert "is_default" not in row.keys()
 
 
 @pytest.mark.parametrize(
@@ -132,11 +176,21 @@ def test_slice_and_download(client, tmp_path, cutter, profile):
     assert [p.name for p in (tmp_path / "slices" / result["id"]).iterdir()] == ["cutter.gcode"]
 
 
+def test_the_last_requested_slice_comes_first(client, cutter, profile):
+    first = slice_now(client, cutter, profile)
+    second = slice_now(client, cutter, upload(client, "Other").json()["id"])
+    url = f"/api/cutters/{cutter}/slices"
+    assert client.get(url).json() == [second, first]
+    assert start(client, cutter, profile).json() == first
+    assert client.get(url).json() == [first, second]
+
+
 def test_a_slice_is_reused_until_something_changes(client, cutter, profile):
     first = slice_now(client, cutter, profile)
     assert start(client, cutter, profile).json() == first
     client.patch(f"/api/cutters/{cutter}", json={"name": "Other"})
     assert replace(client, profile, PROFILE).json()["revision"] == 1  # the same file
+    client.patch(f"/api/profiles/{profile}", json={"material": "PETG", "nozzle_mm": 0.6})
     assert start(client, cutter, profile).json()["id"] == first["id"]
 
     client.patch(f"/api/cutters/{cutter}", json={"parameters": {"total_height": 20}})
@@ -203,7 +257,7 @@ def test_stopping_while_slicing(settings, client, cutter, profile, slicer_behavi
     with TestClient(create_app(settings)) as restarted:
         result = finished(restarted, slice_id)
         assert result["state"] == "failed"
-        assert "Slice again" in result["error"]["text"]
+        assert "Try again" in result["error"]["text"]
         slicer_behaviour.write_text("work")
         assert slice_now(restarted, cutter, profile)["state"] == "done"
     client.__enter__()

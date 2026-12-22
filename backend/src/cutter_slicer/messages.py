@@ -70,7 +70,7 @@ TEXTS = {
         " in PrusaSlicer under Print Settings → Output options, and export again."
     ),
     "configNoBed": "The config has no usable bed shape.",
-    "configTestFailed": "Slicing a small test cutter failed. {reason}",
+    "configTestFailed": "Calculating a small test print failed. {reason}",
     "configVersionUnknown": "The file doesn't say which PrusaSlicer version exported it.",
     "configVersionDiffers": (
         "Exported by PrusaSlicer {exported}, but the server uses {server}. Some settings may work"
@@ -82,12 +82,12 @@ TEXTS = {
         " {depth:.1f} mm, and the bed is {bedWidth:.0f} × {bedDepth:.0f} mm."
     ),
     "slicerMissing": "PrusaSlicer isn't available on the server.",
-    "slicerTimeout": "Slicing took longer than {seconds:g} seconds.",
+    "slicerTimeout": "Calculating the print took longer than {seconds:g} seconds.",
     "slicerReported": "PrusaSlicer reported: {output}",
     "slicerSilent": "PrusaSlicer stopped without an explanation.",
-    "slicingStopped": "The server was stopped while slicing. Slice again.",
-    "slicingRestarted": "The server was restarted while slicing. Slice again.",
-    "slicingFailed": "Slicing failed because of a problem on the server.",
+    "slicingStopped": "The server was stopped while calculating the print. Try again.",
+    "slicingRestarted": "The server was restarted while calculating the print. Try again.",
+    "slicingFailed": "The print couldn't be calculated because of a problem on the server.",
     # Printing
     "printerBusy": "The printer is busy with another print.",
     "printerOff": "The printer is off or disconnected. OctoPrint will try to turn it on.",
@@ -106,7 +106,7 @@ TEXTS = {
     "octoprintRemoved": "OctoPrint isn't set up any more. Outcome unknown.",
     "printRunning": "Another print is still running.",
     "printEnded": "This print has already ended.",
-    "printRestarted": "The server was restarted while slicing.",
+    "printRestarted": "The server was restarted while calculating the print.",
     "printNotStarted": (
         "OctoPrint received the file but didn't start the print. The printer may have become busy"
         " or disconnected, or the API key may not be allowed to print."

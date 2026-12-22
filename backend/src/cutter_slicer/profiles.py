@@ -12,14 +12,15 @@ from .drawings import NotFound, now
 from .events import EventHub
 from .geometry import Line, Parameters
 from .messages import Message, message
-from .schemas import Profile
+from .schemas import Profile, UpdateProfileRequest
 from .slicer import TEST_SECONDS, Slicer, SlicerError, check_fits, read_profile
 from .slicer import Profile as CheckedProfile
 
 # Profiles joined with their current revision
 CURRENT = """
-    SELECT p.id, p.name, p.is_default, p.created, r.id AS revision_id, r.number AS revision,
-           r.config, r.slicer_version, r.bed_shape, r.created AS updated
+    SELECT p.id, p.name, p.material, p.nozzle_mm, p.created,
+           r.id AS revision_id, r.number AS revision, r.config, r.slicer_version, r.bed_shape,
+           r.created AS updated
     FROM profiles p JOIN profile_revisions r ON r.profile_id = p.id
     WHERE r.number = (SELECT max(number) FROM profile_revisions WHERE profile_id = p.id)
       AND p.deleted = 0
@@ -34,22 +35,24 @@ class Profiles:
 
     def all(self) -> list[Profile]:
         with self.db.connect() as con:
-            rows = con.execute(f"{CURRENT} ORDER BY p.name COLLATE NOCASE, p.id").fetchall()
+            rows = con.execute(
+                f"{CURRENT} ORDER BY p.material COLLATE NOCASE, p.nozzle_mm,"
+                " p.name COLLATE NOCASE, p.id"
+            ).fetchall()
         return [self._to_profile(row) for row in rows]
 
     def get(self, profile_id: str) -> Profile:
         with self.db.connect() as con:
             return self._to_profile(read_profile_row(con, profile_id))
 
-    def create(self, name: str, data: bytes) -> Profile:
+    def create(self, name: str, material: str, nozzle_mm: float, data: bytes) -> Profile:
         checked = self._check(data)
         profile_id = str(uuid.uuid4())
         with self.db.transaction() as con:
-            # The first one becomes the default
             con.execute(
-                "INSERT INTO profiles (id, name, is_default, created)"
-                " VALUES (?, ?, NOT EXISTS (SELECT 1 FROM profiles WHERE deleted = 0), ?)",
-                (profile_id, name, now()),
+                "INSERT INTO profiles (id, name, material, nozzle_mm, created)"
+                " VALUES (?, ?, ?, ?, ?)",
+                (profile_id, name, material, nozzle_mm, now()),
             )
             _add_revision(con, profile_id, 1, checked)
         self._changed(profile_id)
@@ -66,17 +69,15 @@ class Profiles:
         self._changed(profile_id)
         return self.get(profile_id)
 
-    def update(self, profile_id: str, name: str | None, is_default: bool | None) -> Profile:
+    def update(self, profile_id: str, changes: UpdateProfileRequest) -> Profile:
+        """Not a new revision, because the config and the G-code made with it stay the same."""
         with self.db.transaction() as con:
             read_profile_row(con, profile_id)
-            if name is not None:
-                con.execute("UPDATE profiles SET name = ? WHERE id = ?", (name, profile_id))
-            if is_default:
-                con.execute("UPDATE profiles SET is_default = 0")
-            if is_default is not None:
-                con.execute(
-                    "UPDATE profiles SET is_default = ? WHERE id = ?", (is_default, profile_id)
-                )
+            con.execute(
+                "UPDATE profiles SET name = coalesce(?, name), material = coalesce(?, material),"
+                " nozzle_mm = coalesce(?, nozzle_mm) WHERE id = ?",
+                (changes.name, changes.material, changes.nozzle_mm, profile_id),
+            )
         self._changed(profile_id)
         return self.get(profile_id)
 
@@ -84,9 +85,7 @@ class Profiles:
         with self.db.transaction() as con:
             read_profile_row(con, profile_id)
             # Kept out of sight if the print history needs it, but only with the slices in it
-            con.execute(
-                "UPDATE profiles SET deleted = 1, is_default = 0 WHERE id = ?", (profile_id,)
-            )
+            con.execute("UPDATE profiles SET deleted = 1 WHERE id = ?", (profile_id,))
             con.execute(
                 "DELETE FROM slices WHERE id NOT IN (SELECT slice_id FROM prints) AND revision_id"
                 " IN (SELECT id FROM profile_revisions WHERE profile_id = ?)",
@@ -124,7 +123,8 @@ class Profiles:
         return Profile(
             id=row["id"],
             name=row["name"],
-            is_default=row["is_default"],
+            material=row["material"],
+            nozzle_mm=row["nozzle_mm"],
             revision=row["revision"],
             slicer_version=row["slicer_version"],
             bed_width_mm=max(xs) - min(xs),

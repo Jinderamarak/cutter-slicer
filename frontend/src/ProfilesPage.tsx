@@ -1,10 +1,16 @@
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
-import { api, errorMessage, type Profile, type Status } from "./api";
+import { api, errorMessage, type Profile, type ProfileFields, type Status } from "./api";
 import { useServerEvents } from "./events";
 import { formatLocale } from "./i18n";
+import { formatNozzle } from "./links";
 import { Navigation } from "./Navigation";
+import { uniqueMaterials } from "./profileChoice";
 import { serverText } from "./serverText";
+
+const COMMON_MATERIALS = ["PLA", "PETG", "ABS", "ASA", "TPU"];
+const MATERIALS_ID = "materials";
+const MAX_NOZZLE_MM = 5;
 
 export function ProfilesPage() {
   const { t } = useTranslation();
@@ -13,6 +19,8 @@ export function ProfilesPage() {
   const [error, setError] = useState<string | null>(null);
   // What is being done now: "new", or the id of a profile
   const [busy, setBusy] = useState<string | null>(null);
+  // The id of the profile whose fields are open
+  const [editing, setEditing] = useState<string | null>(null);
 
   const load = useCallback(() => {
     api.listProfiles().then(setProfiles, (e) => setError(errorMessage(e)));
@@ -38,10 +46,8 @@ export function ProfilesPage() {
     }
   }
 
-  function rename(profile: Profile) {
-    const name = window.prompt(t("profiles.renamePrompt"), profile.name)?.trim();
-    if (name && name !== profile.name)
-      void run(profile.id, () => api.updateProfile(profile.id, { name }));
+  async function save(id: string, fields: ProfileFields) {
+    if (await run(id, () => api.updateProfile(id, fields))) setEditing(null);
   }
 
   function remove(profile: Profile) {
@@ -63,8 +69,15 @@ export function ProfilesPage() {
       <NewProfile
         busy={busy !== null}
         uploading={busy === "new"}
-        onUpload={(name, file) => run("new", () => api.uploadProfile(name, file))}
+        onUpload={(fields, file) => run("new", () => api.uploadProfile(fields, file))}
       />
+      <datalist id={MATERIALS_ID}>
+        {[
+          ...new Set([...uniqueMaterials(profiles ?? []), ...COMMON_MATERIALS]),
+        ].map((material) => (
+          <option key={material} value={material} />
+        ))}
+      </datalist>
 
       {error && (
         <p className="error" role="alert">
@@ -78,7 +91,9 @@ export function ProfilesPage() {
           <li key={profile.id} className="panel">
             <h2>
               {profile.name}{" "}
-              {profile.is_default && <span className="badge">{t("profiles.default")}</span>}
+              <span className="badge">
+                {profile.material} · {formatNozzle(profile.nozzle_mm)}
+              </span>
             </h2>
             <p className="quiet">
               {[
@@ -96,17 +111,15 @@ export function ProfilesPage() {
                 .join(" · ")}
             </p>
             {profile.warning && <p className="warning">{serverText(profile.warning)}</p>}
+            {editing === profile.id && (
+              <EditProfile
+                profile={profile}
+                busy={busy !== null}
+                onSave={(fields) => void save(profile.id, fields)}
+                onCancel={() => setEditing(null)}
+              />
+            )}
             <div className="row">
-              {!profile.is_default && (
-                <button
-                  disabled={busy !== null}
-                  onClick={() =>
-                    void run(profile.id, () => api.updateProfile(profile.id, { is_default: true }))
-                  }
-                >
-                  {t("profiles.makeDefault")}
-                </button>
-              )}
               <FileButton
                 label={busy === profile.id ? t("profiles.working") : t("profiles.replace")}
                 description={t("profiles.replaceFile", { name: profile.name })}
@@ -115,9 +128,11 @@ export function ProfilesPage() {
                   void run(profile.id, () => api.replaceProfile(profile.id, file))
                 }
               />
-              <button disabled={busy !== null} onClick={() => rename(profile)}>
-                {t("common.rename")}
-              </button>
+              {editing !== profile.id && (
+                <button disabled={busy !== null} onClick={() => setEditing(profile.id)}>
+                  {t("profiles.edit")}
+                </button>
+              )}
               <button disabled={busy !== null} onClick={() => remove(profile)}>
                 {t("common.delete")}
               </button>
@@ -129,20 +144,115 @@ export function ProfilesPage() {
   );
 }
 
+/** As typed */
+interface Texts {
+  name: string;
+  material: string;
+  nozzle: string;
+}
+
+/** Null if something is missing or wrong. */
+function parseFields({ name, material, nozzle }: Texts): ProfileFields | null {
+  const size = Number(nozzle.trim().replace(",", "."));
+  if (!name.trim() || !material.trim() || !(size > 0 && size <= MAX_NOZZLE_MM)) return null;
+  return { name: name.trim(), material: material.trim(), nozzle_mm: size };
+}
+
+function Fields({ texts, onChange }: { texts: Texts; onChange: (texts: Texts) => void }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <label>
+        {t("common.name")}
+        <input
+          className="text"
+          value={texts.name}
+          maxLength={200}
+          required
+          autoFocus
+          onChange={(event) => onChange({ ...texts, name: event.target.value })}
+        />
+      </label>
+      <label>
+        {t("profiles.material")}
+        <input
+          className="text"
+          value={texts.material}
+          maxLength={50}
+          required
+          list={MATERIALS_ID}
+          onChange={(event) => onChange({ ...texts, material: event.target.value })}
+        />
+      </label>
+      <label>
+        {t("profiles.nozzle")}
+        <span className="unit">
+          <input
+            inputMode="decimal"
+            value={texts.nozzle}
+            required
+            onChange={(event) => onChange({ ...texts, nozzle: event.target.value })}
+          />
+          mm
+        </span>
+      </label>
+    </>
+  );
+}
+
+interface EditProfileProps {
+  profile: Profile;
+  busy: boolean;
+  onSave: (fields: ProfileFields) => void;
+  onCancel: () => void;
+}
+
+function EditProfile({ profile, busy, onSave, onCancel }: EditProfileProps) {
+  const { t } = useTranslation();
+  const [texts, setTexts] = useState<Texts>({
+    name: profile.name,
+    material: profile.material,
+    nozzle: profile.nozzle_mm.toLocaleString(formatLocale()),
+  });
+  const fields = parseFields(texts);
+  return (
+    <form
+      className="fields"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (fields) onSave(fields);
+      }}
+    >
+      <Fields texts={texts} onChange={setTexts} />
+      <div className="row">
+        <button className="primary" disabled={busy || !fields}>
+          {t("profiles.saveChanges")}
+        </button>
+        <button type="button" disabled={busy} onClick={onCancel}>
+          {t("profiles.cancel")}
+        </button>
+      </div>
+    </form>
+  );
+}
+
 interface NewProfileProps {
   busy: boolean;
   uploading: boolean;
-  onUpload: (name: string, file: File) => Promise<boolean>;
+  onUpload: (fields: ProfileFields, file: File) => Promise<boolean>;
 }
 
 function NewProfile({ busy, uploading, onUpload }: NewProfileProps) {
   const { t } = useTranslation();
   const [file, setFile] = useState<File | null>(null);
-  const [name, setName] = useState("");
+  const [texts, setTexts] = useState<Texts>({ name: "", material: "", nozzle: "" });
+  const fields = parseFields(texts);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (file && (await onUpload(name.trim(), file))) setFile(null);
+    if (!file || !fields || !(await onUpload(fields, file))) return;
+    setFile(null);
+    setTexts({ name: "", material: "", nozzle: "" });
   }
 
   return (
@@ -151,22 +261,10 @@ function NewProfile({ busy, uploading, onUpload }: NewProfileProps) {
       <p>
         <Trans i18nKey="profiles.instructions" components={{ strong: <strong /> }} />
       </p>
-      {file && (
-        <label>
-          {t("common.name")}
-          <input
-            className="text"
-            value={name}
-            maxLength={200}
-            required
-            autoFocus
-            onChange={(event) => setName(event.target.value)}
-          />
-        </label>
-      )}
+      {file && <Fields texts={texts} onChange={setTexts} />}
       <div className="row">
         {file && (
-          <button className="primary" disabled={busy || !name.trim()}>
+          <button className="primary" disabled={busy || !fields}>
             {uploading ? t("profiles.checking") : t("profiles.save")}
           </button>
         )}
@@ -176,7 +274,7 @@ function NewProfile({ busy, uploading, onUpload }: NewProfileProps) {
           disabled={busy}
           onFile={(chosen) => {
             setFile(chosen);
-            setName(chosen.name.replace(/\.ini$/i, "").slice(0, 200));
+            setTexts({ ...texts, name: chosen.name.replace(/\.ini$/i, "").slice(0, 200) });
           }}
         />
       </div>

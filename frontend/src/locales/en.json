@@ -161,15 +161,16 @@
     "back": "Cutters",
     "notSaved": "Parameters not saved",
     "makingModel": "Making the model…",
-    "sizeHint": "Size of the cut",
     "downloadStl": "Download STL",
     "saveChanges": "Save changes",
     "discard": "Discard",
-    "drawing": "Drawing",
-    "drawingHint": "This cutter has its own copy of the outline. To change the shape or size, edit the drawing and make a new cutter.",
-    "openDrawing": "Open the drawing",
     "renamePrompt": "Name of the cutter",
-    "deleteConfirm": "Delete the cutter \"{{name}}\"? This can't be undone."
+    "deleteConfirm": "Delete the cutter \"{{name}}\"? This can't be undone.",
+    "print": "Start Printing",
+    "more": "More options",
+    "downloadGcode": "Download G-code",
+    "gcodeProfile": "Last calculated with the profile {{name}}.",
+    "noGcode": "To get the G-code, calculate a print with “Start Printing” first."
   },
   "newCutters": {
     "back": "Drawing",
@@ -190,17 +191,14 @@
     "range": "Enter {{min}} to {{max}} mm.",
     "blade_thickness": {
       "label": "Blade thickness",
-      "hint": "Thinner cuts more cleanly",
       "reset": "Reset blade thickness to {{value}} mm"
     },
     "total_height": {
       "label": "Total height",
-      "hint": "Including the flange",
       "reset": "Reset total height to {{value}} mm"
     },
     "flange_width": {
       "label": "Flange width",
-      "hint": "The rim you press on, including the blade",
       "reset": "Reset flange width to {{value}} mm"
     },
     "flange_height": {
@@ -216,34 +214,43 @@
     "printed": "As printed",
     "resetView": "Reset view"
   },
-  "slicing": {
-    "title": "Print",
+  "wizard": {
+    "title": {
+      "choose": "What will you print with?",
+      "check": "Check the print",
+      "bed": "Is the printer's bed empty?"
+    },
     "noProfiles": "Upload a PrusaSlicer <a>profile</a> first.",
     "profile": "Profile",
-    "download": "Download G-code",
-    "slice": "Slice",
-    "sliceAgain": "Slice again",
-    "slicing": "Slicing…",
-    "printTime": "Estimated print time",
+    "calculate": "Calculate Print",
+    "calculating": "Calculating the print…",
+    "changed": "The cutter or the profile was changed somewhere else. Calculate the print again.",
+    "time": "Estimated time",
+    "weight": "Filament weight",
+    "length": "Filament length",
     "grams": "{{value}} g",
     "metres": "{{value}} m",
-    "filament": "{{amount}} of filament"
-  },
-  "printing": {
+    "unknown": "Unknown",
+    "noPrinter": "Printing isn't set up on this server. The G-code is ready under More options.",
     "showPrints": "Show prints",
-    "bedClear": "The printer's bed is clear",
-    "print": "Print",
+    "bedHint": "Look at the printer and remove anything left on the bed. Starting on top of an old print can damage the printer.",
+    "cancel": "Cancel",
+    "back": "Back",
+    "close": "Close",
+    "tryAgain": "Try again",
+    "continue": "Continue",
+    "start": "Yes, start printing",
     "starting": "Starting…"
   },
   "prints": {
     "title": "Prints",
     "earlier": "Earlier prints",
     "cancelConfirm": "Cancel the print of \"{{name}}\"? It can't be continued.",
-    "notConfigured": "Printing isn't set up. Set OCTOPRINT_URL and OCTOPRINT_API_KEY on the server. You can still slice cutters and download the G-code.",
+    "notConfigured": "Printing isn't set up. Set OCTOPRINT_URL and OCTOPRINT_API_KEY on the server. You can still calculate prints and download the G-code.",
     "ready": "The printer is ready.",
     "openCutter": "Open a <a>cutter</a> to print it.",
     "cancelling": "Cancelling…",
-    "slicing": "Slicing…",
+    "slicing": "Calculating the print…",
     "uploading": "Sending to the printer…",
     "paused": "Paused",
     "printing": "Printing",
@@ -270,26 +277,28 @@
   },
   "profiles": {
     "title": "Profiles",
-    "slicerVersion": "The server slices with PrusaSlicer {{version}}.",
-    "noSlicer": "PrusaSlicer isn't available on the server, so nothing can be sliced.",
+    "slicerVersion": "The server calculates prints with PrusaSlicer {{version}}.",
+    "noSlicer": "PrusaSlicer isn't available on the server, so no print can be calculated.",
     "empty": "No profiles yet.",
-    "default": "Default",
     "bed": "Bed {{width}} × {{depth}} mm",
     "fromVersion": "from PrusaSlicer {{version}}",
     "uploaded": "uploaded {{date}}",
     "replaced": "replaced {{date}}",
-    "makeDefault": "Make default",
     "replace": "Replace",
     "working": "Working…",
     "replaceFile": "New config for {{name}}",
-    "renamePrompt": "Name of the profile",
     "deleteConfirm": "Delete the profile \"{{name}}\" and the G-code made with it? This can't be undone.",
     "new": "New profile",
     "instructions": "In PrusaSlicer, select the printer, filament and print settings. Then use <strong>File → Export → Export Config</strong> and choose that file here.",
-    "checking": "Checking with a test slice…",
+    "checking": "Checking with a test print calculation…",
     "save": "Save profile",
     "chooseFile": "Choose file",
     "chooseAnother": "Choose another file",
-    "file": "PrusaSlicer config"
+    "file": "PrusaSlicer config",
+    "material": "Material",
+    "nozzle": "Nozzle size",
+    "edit": "Edit",
+    "saveChanges": "Save changes",
+    "cancel": "Cancel"
   }
 }

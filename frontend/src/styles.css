@@ -224,19 +224,60 @@ progress {
   height: 0.9rem;
   accent-color: var(--accent);
 }
+.wizard {
+  width: min(30rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 1.25rem;
+  overflow-y: auto;
+  color: inherit;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.wizard::backdrop {
+  background: rgb(33 37 41 / 45%);
+}
+.wizard > * + * {
+  margin-top: 1rem;
+}
+.wizard h2 {
+  font-size: 1.25rem;
+}
+.wizard h2:focus {
+  outline: none;
+}
+.wizard h3 {
+  margin-bottom: 0.4rem;
+}
+.wizard > .row:last-child {
+  justify-content: flex-end;
+  padding-top: 0.5rem;
+}
+.wizard > .row:last-child > :first-child {
+  margin-right: auto;
+}
+.wizard dl {
+  margin-bottom: 0;
+}
+.wizard dl div {
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.wizard dt {
+  color: var(--quiet);
+}
+.wizard dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
 .percent {
   font-size: 2rem;
   font-weight: 600;
   line-height: 1.1;
-}
-aside label.check {
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-}
-.check input {
-  width: 1.2rem;
-  height: 1.2rem;
 }
 details pre {
   overflow-wrap: anywhere;
@@ -251,6 +292,10 @@ details pre {
   gap: 0.25rem;
   padding: 0.8rem 0;
   border-top: 1px solid var(--line);
+}
+.fields {
+  display: grid;
+  gap: 0.75rem;
 }
 .profiles {
   display: grid;
@@ -366,9 +411,6 @@ details pre {
   display: grid;
   gap: 0.25rem;
 }
-.parameter .hint:empty {
-  display: none;
-}
 .busy {
   position: absolute;
   top: 1rem;
@@ -425,6 +467,13 @@ aside label {
 }
 .more summary {
   cursor: pointer;
+}
+.more > button,
+.more > .button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
 }
 .more[open] > * + * {
   margin-top: 0.6rem;

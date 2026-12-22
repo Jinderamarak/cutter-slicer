@@ -3,8 +3,7 @@ import { useTranslation } from "react-i18next";
 import { api, type Cutter, errorMessage } from "./api";
 import { CutterWorkspace, PreviewInfo } from "./CutterWorkspace";
 import { useServerEvents } from "./events";
-import { drawingHref } from "./links";
-import { SliceSection } from "./SliceSection";
+import { MoreOptions } from "./MoreOptions";
 import {
   ParameterFields,
   type ParameterTexts,
@@ -14,6 +13,7 @@ import {
   useParameterDefaults,
   usePreview,
 } from "./parameters";
+import { PrintWizard } from "./PrintWizard";
 
 /** A saved cutter. */
 export function CutterPage({ id }: { id: string }) {
@@ -23,6 +23,7 @@ export function CutterPage({ id }: { id: string }) {
   const [edits, setEdits] = useState<ParameterTexts | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [printing, setPrinting] = useState(false);
   const defaults = useParameterDefaults(setError);
 
   const load = useCallback(() => {
@@ -101,12 +102,14 @@ export function CutterPage({ id }: { id: string }) {
         <>
           <section>
             <PreviewInfo preview={preview} error={previewError} />
-            <div className="row">
-              {!changed && !previewError && (
-                <a className="button" href={api.modelUrl(id)} download>
-                  {t("cutter.downloadStl")}
-                </a>
-              )}
+            <button
+              className="primary"
+              disabled={changed || !!cutter.error || !!previewError}
+              onClick={() => setPrinting(true)}
+            >
+              {t("cutter.print")}
+            </button>
+            <div className="tools">
               <button disabled={saving} onClick={rename}>
                 {t("common.rename")}
               </button>
@@ -115,7 +118,6 @@ export function CutterPage({ id }: { id: string }) {
               </button>
             </div>
           </section>
-          <SliceSection cutterId={id} disabled={changed || !!cutter.error} />
           <section>
             <h2>{t("parameters.title")}</h2>
             {defaults && <ParameterFields defaults={defaults} texts={texts} onChange={setEdits} />}
@@ -134,15 +136,12 @@ export function CutterPage({ id }: { id: string }) {
               </div>
             )}
           </section>
-          {cutter.drawing_id && (
-            <section>
-              <h2>{t("cutter.drawing")}</h2>
-              <p className="hint">{t("cutter.drawingHint")}</p>
-              <p>
-                <a href={drawingHref(cutter.drawing_id)}>{t("cutter.openDrawing")}</a>
-              </p>
-            </section>
-          )}
+          <MoreOptions
+            cutterId={id}
+            disabled={changed || !!cutter.error || !!previewError}
+            printing={printing}
+          />
+          {printing && <PrintWizard cutterId={id} onClose={() => setPrinting(false)} />}
         </>
       )}
     </CutterWorkspace>

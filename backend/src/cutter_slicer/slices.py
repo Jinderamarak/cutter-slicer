@@ -64,11 +64,11 @@ class Slices:
     # --- Reading ---
 
     def for_cutter(self, cutter_id: str) -> list[Slice]:
-        """Newest first."""
+        """The last requested first, also if it was made earlier and used again."""
         self.cutters.get(cutter_id)  # also makes sure that the model's hash is up to date
         with self.db.connect() as con:
             rows = con.execute(
-                f"{SELECT} WHERE s.cutter_id = ? ORDER BY s.rowid DESC",
+                f"{SELECT} WHERE s.cutter_id = ? ORDER BY s.requested DESC, s.rowid DESC",
                 (self.slicer.version(), cutter_id),
             ).fetchall()
         return [_to_slice(row) for row in rows]
@@ -111,6 +111,9 @@ class Slices:
                 ).fetchall()
                 for row in same:
                     if row["state"] == "slicing" or self._path(row["id"]).is_file():
+                        con.execute(
+                            "UPDATE slices SET requested = ? WHERE id = ?", (now(), row["id"])
+                        )
                         return _to_slice(self._row(con, row["id"]))
                 if not con.execute(
                     "SELECT 1 FROM cutters WHERE id = ? AND deleted = 0", (cutter_id,)
@@ -119,8 +122,8 @@ class Slices:
                 slice_id = str(uuid.uuid4())
                 con.execute(
                     "INSERT INTO slices (id, cutter_id, stl_hash, revision_id, slicer_version,"
-                    " state, created) VALUES (?, ?, ?, ?, ?, 'slicing', ?)",
-                    (slice_id, cutter_id, stl_hash, profile["revision_id"], version, now()),
+                    " state, created, requested) VALUES (?, ?, ?, ?, ?, 'slicing', ?, ?)",
+                    (slice_id, cutter_id, stl_hash, profile["revision_id"], version, *[now()] * 2),
                 )
         self.jobs.submit(self._run, slice_id, stl, profile["config"], profile["bed_shape"])
         self._changed(slice_id)

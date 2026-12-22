@@ -33,7 +33,7 @@ def test_translations_are_complete():
 def test_a_message_inside_another_survives_saving():
     size = message("cutterTooLarge", width=181.04, depth=20, bedWidth=180, bedDepth=180)
     outer = message("configTestFailed", reason=size)
-    assert outer.text.startswith("Slicing a small test cutter failed. The cutter doesn't fit")
+    assert outer.text.startswith("Calculating a small test print failed. The cutter doesn't fit")
     assert "181.0 × 20.0 mm, and the bed is 180 × 180 mm" in outer.text
     saved = Message.model_validate(outer.model_dump_json())
     assert saved == outer

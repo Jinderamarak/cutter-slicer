@@ -120,6 +120,15 @@ MIGRATIONS = [
     """
     ALTER TABLE outlines ADD COLUMN connector INTEGER NOT NULL DEFAULT 0;
     """,
+    # The defaults are only for profiles from before; new ones always say what they are for
+    """
+    ALTER TABLE profiles ADD COLUMN material TEXT NOT NULL DEFAULT 'PLA';
+    ALTER TABLE profiles ADD COLUMN nozzle_mm REAL NOT NULL DEFAULT 0.4;
+    DROP INDEX one_default_profile;
+    ALTER TABLE profiles DROP COLUMN is_default;
+    ALTER TABLE slices ADD COLUMN requested TEXT NOT NULL DEFAULT '';
+    UPDATE slices SET requested = created;
+    """,
 ]
 
 

@@ -24,4 +24,7 @@ export const formatNumber = (value: number, decimals: number) =>
     useGrouping: false,
   });
 
+/** Nozzle sizes have one or two decimals. */
+export const formatNozzle = (size: number) => `${size.toLocaleString(formatLocale())} mm`;
+
 export const formatMm = (value: number) => formatNumber(value, 1);

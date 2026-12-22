@@ -33,7 +33,9 @@ from .schemas import (
     Cutter,
     Drawing,
     DrawingSummary,
+    Material,
     Name,
+    NozzleSize,
     ParameterDefaults,
     Preview,
     PreviewRequest,
@@ -314,8 +316,15 @@ def list_profiles(request: Request) -> list[Profile]:
 
 
 @router.post("/profiles", status_code=201)
-def upload_profile(request: Request, name: Annotated[Name, Form()], config: UploadFile) -> Profile:
-    return _profiles(request).create(name, config.file.read(MAX_PROFILE_BYTES + 1))
+def upload_profile(
+    request: Request,
+    name: Annotated[Name, Form()],
+    material: Annotated[Material, Form()],
+    nozzle_mm: Annotated[NozzleSize, Form()],
+    config: UploadFile,
+) -> Profile:
+    data = config.file.read(MAX_PROFILE_BYTES + 1)
+    return _profiles(request).create(name, material, nozzle_mm, data)
 
 
 @router.put("/profiles/{profile_id}")
@@ -325,7 +334,7 @@ def replace_profile(request: Request, profile_id: str, config: UploadFile) -> Pr
 
 @router.patch("/profiles/{profile_id}")
 def update_profile(request: Request, profile_id: str, body: UpdateProfileRequest) -> Profile:
-    return _profiles(request).update(profile_id, body.name, body.is_default)
+    return _profiles(request).update(profile_id, body)
 
 
 @router.delete("/profiles/{profile_id}", status_code=204)

@@ -43,6 +43,6 @@ flowchart LR
 | **Cutter** | A library item: one or more vector outlines that touch or are connected, their scale and the parameters. The 3D model is generated from these |
 | **Blade** | The thin wall that cuts the material |
 | **Flange** | The wide rim the user presses on |
-| **Profile** | A complete PrusaSlicer config: printer, filament and print settings |
+| **Profile** | A complete PrusaSlicer config (printer, filament and print settings), with the material and nozzle size it is for |
 | **Slice** | The G-code made from one 3D model with one profile |
 | **Print** | One attempt to print a cutter with a profile, slicing it first if needed |
