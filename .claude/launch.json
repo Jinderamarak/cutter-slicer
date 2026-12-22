@@ -1,0 +1,18 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "backend",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": ["run", "--project", "backend", "uvicorn", "cutter_slicer.app:create_app", "--factory", "--port", "8000", "--timeout-graceful-shutdown", "3"],
+      "env": { "DATA_DIR": "data" },
+      "port": 8000
+    },
+    {
+      "name": "frontend",
+      "runtimeExecutable": "fnm",
+      "runtimeArgs": ["exec", "--using=26.15.1", "npm.cmd", "--prefix", "frontend", "run", "dev"],
+      "port": 5173
+    }
+  ]
+}

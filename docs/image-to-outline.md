@@ -25,7 +25,7 @@ A shape whose outline touches another line, such as a circle with a tail, must s
 
 If nothing is found, the user still gets the editor with the image, and can draw by hand.
 
-Running detection again replaces detected outlines, but keeps those the user has drawn or edited.
+Running detection again replaces detected outlines, but keeps those the user has drawn or edited. A detected line that the user already has as an edited outline isn't added again.
 
 ## Editor
 

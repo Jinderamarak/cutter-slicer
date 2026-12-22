@@ -1,0 +1,28 @@
+# Keep the Node version in step with .node-version
+FROM node:26.15.1-slim AS frontend
+WORKDIR /app
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/ ./
+RUN npm run build
+
+# The same base that PrusaSlicer will need, see docs/prusaslicer-docker.md
+FROM debian:testing-20261218-slim
+RUN useradd --create-home --uid 1000 app && install -d -o app -g app /data /app
+COPY --from=ghcr.io/astral-sh/uv:0.13.17 /uv /usr/local/bin/uv
+USER app
+WORKDIR /app
+ENV UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1 UV_NO_DEV=1
+COPY --chown=app backend/pyproject.toml backend/uv.lock backend/.python-version ./
+RUN uv sync --locked --no-install-project
+COPY --chown=app backend/src ./src
+RUN uv sync --locked
+COPY --from=frontend /app/dist ./static
+
+ENV PATH=/app/.venv/bin:$PATH DATA_DIR=/data STATIC_DIR=/app/static
+VOLUME /data
+EXPOSE 8000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s \
+  CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/status', timeout=4)"]
+# One process only: it owns the background jobs. Open event streams would otherwise block stopping.
+CMD ["uvicorn", "cutter_slicer.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--timeout-graceful-shutdown", "3"]

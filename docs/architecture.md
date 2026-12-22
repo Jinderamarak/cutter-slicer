@@ -64,8 +64,9 @@ All under `/api`. FastAPI's generated OpenAPI schema is the detailed reference, 
 | `POST /drawings/scan` | Scan and start detection |
 | `GET, PATCH, DELETE /drawings/{id}` | Read with outlines and detection status, rename, delete |
 | `GET /drawings/{id}/image` | Background image for the editor |
+| `GET /drawings/{id}/thumbnail` | Small picture for the list |
 | `POST /drawings/{id}/detect` | Run detection again |
-| `PUT /drawings/{id}/outlines` | Save the full set of edited outlines |
+| `PUT /drawings/{id}/outlines` | Save the full set of edited outlines. Refused if they were changed elsewhere since they were loaded, or while detection runs |
 | `PUT /drawings/{id}/calibration` | Set the scale |
 | `GET /cutters/defaults` | Default parameters and allowed ranges |
 | `POST /cutters/preview` | Generate a model without saving it, from a drawing's outline or an existing cutter |
