@@ -80,24 +80,32 @@
       "points": {
         "label": "Draw points",
         "hint": "Click to place points. Click the first point to close the outline, or double-click to leave it open."
-      },
-      "calibrate": {
-        "label": "Set size",
-        "hint": "Mark two points whose real distance you know. Zoom in for precision."
       }
     },
     "finishOpen": "Finish as open outline",
     "undo": "Undo",
     "redo": "Redo",
     "calibration": {
-      "title": "Size",
-      "distance": "Real distance between the points",
-      "tooClose": "The points are too close together. Place them further apart.",
-      "submit": "Set size",
-      "placeAgain": "Place again",
-      "first": "Click the first point.",
+      "noLines": "No lines were found, so mark two points instead.",
+      "title": "Set the size first",
+      "again": "Recalibrate",
+      "intro": "The app needs to know how big the drawing is. Mark something whose real length you know, such as a line on the paper.",
+      "detecting": "Looking for lines. You can continue in a moment.",
+      "mark": "1. Mark a known length",
+      "by": {
+        "line": "Pick a line",
+        "points": "Place two points"
+      },
+      "pickLine": "Click the line whose length you know. Its two ends are marked for you.",
+      "first": "Click the first point. Zoom in for precision.",
       "second": "Click the second point.",
-      "adjust": "Drag a point to adjust it. The size applies to the whole drawing."
+      "adjust": "Drag an end to adjust it. The size applies to the whole drawing.",
+      "tooClose": "The points are too close together. Place them further apart.",
+      "markAgain": "Mark again",
+      "enter": "2. Enter its real length",
+      "distance": "Length between the marked ends",
+      "submit": "Set size",
+      "cancel": "Cancel"
     },
     "selection": {
       "title": "Selection",
@@ -108,7 +116,6 @@
       "someUnusable": "Only closed outlines that don't cross themselves can become cutters.",
       "make_one": "Make cutter",
       "make_other": "Make {{count}} cutters",
-      "setSizeFirst": "Set the size of the drawing first.",
       "close": "Close",
       "join": "Join",
       "deletePoint": "Delete point",
@@ -120,11 +127,11 @@
       "crossing": "This outline crosses itself at the marked places, so it can't become a cutter. Move or delete points to fix it.",
       "closed": "Closed."
     },
-    "drawing": {
-      "title": "Drawing",
-      "sizeNotSet": "Size not set. Use “Set size” before making a cutter.",
+    "more": {
+      "title": "More options",
       "size": "Whole image: {{width}} × {{height}} mm",
       "sizeScanned": "Whole image: {{width}} × {{height}} mm, as scanned",
+      "recalibrate": "Recalibrate",
       "visibility": "Image visibility",
       "detectAgain": "Detect lines again",
       "detectAgainHint": "Keeps the outlines you have drawn or edited."

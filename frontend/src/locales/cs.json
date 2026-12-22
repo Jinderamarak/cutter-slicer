@@ -80,24 +80,32 @@
       "points": {
         "label": "Kreslit body",
         "hint": "Klikáním umisťujte body. Kliknutím na první bod obrys uzavřete, dvojklikem ho necháte otevřený."
-      },
-      "calibrate": {
-        "label": "Nastavit velikost",
-        "hint": "Označte dva body, jejichž skutečnou vzdálenost znáte. Pro větší přesnost si obrázek přibližte."
       }
     },
     "finishOpen": "Dokončit jako otevřený obrys",
     "undo": "Zpět",
     "redo": "Znovu",
     "calibration": {
-      "title": "Velikost",
-      "distance": "Skutečná vzdálenost mezi body",
-      "tooClose": "Body jsou příliš blízko u sebe. Umístěte je dál od sebe.",
-      "submit": "Nastavit velikost",
-      "placeAgain": "Umístit znovu",
-      "first": "Klikněte na první bod.",
+      "noLines": "Nebyly nalezeny žádné čáry, označte tedy dva body.",
+      "title": "Nejdřív nastavte velikost",
+      "again": "Nová kalibrace",
+      "intro": "Aplikace potřebuje vědět, jak je kresba velká. Označte něco, čeho skutečnou délku znáte, třeba čáru na papíře.",
+      "detecting": "Hledají se čáry. Za chvíli budete moct pokračovat.",
+      "mark": "1. Označte známou délku",
+      "by": {
+        "line": "Vybrat čáru",
+        "points": "Umístit dva body"
+      },
+      "pickLine": "Klikněte na čáru, jejíž délku znáte. Její dva konce se označí samy.",
+      "first": "Klikněte na první bod. Pro větší přesnost si obrázek přibližte.",
       "second": "Klikněte na druhý bod.",
-      "adjust": "Tažením bod upravíte. Velikost platí pro celou kresbu."
+      "adjust": "Tažením konec upravíte. Velikost platí pro celou kresbu.",
+      "tooClose": "Body jsou příliš blízko u sebe. Umístěte je dál od sebe.",
+      "markAgain": "Označit znovu",
+      "enter": "2. Zadejte její skutečnou délku",
+      "distance": "Délka mezi označenými konci",
+      "submit": "Nastavit velikost",
+      "cancel": "Zrušit"
     },
     "selection": {
       "title": "Výběr",
@@ -110,7 +118,6 @@
       "make_one": "Vytvořit vykrajovátko",
       "make_few": "Vytvořit {{count}} vykrajovátka",
       "make_other": "Vytvořit {{count}} vykrajovátek",
-      "setSizeFirst": "Nejdřív nastavte velikost kresby.",
       "close": "Uzavřít",
       "join": "Spojit",
       "deletePoint": "Smazat bod",
@@ -123,11 +130,11 @@
       "crossing": "Tento obrys se na označených místech kříží, takže z něj nelze vytvořit vykrajovátko. Opravíte ho posunutím nebo smazáním bodů.",
       "closed": "Uzavřený."
     },
-    "drawing": {
-      "title": "Kresba",
-      "sizeNotSet": "Velikost není nastavena. Než vytvoříte vykrajovátko, použijte „Nastavit velikost“.",
+    "more": {
+      "title": "Další možnosti",
       "size": "Celý obrázek: {{width}} × {{height}} mm",
       "sizeScanned": "Celý obrázek: {{width}} × {{height}} mm, podle skenu",
+      "recalibrate": "Kalibrovat znovu",
       "visibility": "Viditelnost obrázku",
       "detectAgain": "Znovu rozpoznat čáry",
       "detectAgainHint": "Obrysy, které jste nakreslili nebo upravili, zůstanou zachované."

@@ -43,6 +43,22 @@ export function nearestPoint(p: Point, points: Point[], within: number): number 
   return best;
 }
 
+/** The two points that are farthest from each other. Needs at least one point. */
+export function farthestPoints(points: Point[]): [Point, Point] {
+  let farthest: [Point, Point] = [points[0]!, points[0]!];
+  let longest = 0;
+  points.forEach((a, i) => {
+    for (const b of points.slice(i + 1)) {
+      const d = distance(a, b);
+      if (d > longest) {
+        longest = d;
+        farthest = [a, b];
+      }
+    }
+  });
+  return farthest;
+}
+
 export function size(points: Point[]): { width: number; height: number } {
   let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
   for (const [x, y] of points) {

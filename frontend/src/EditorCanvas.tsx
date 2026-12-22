@@ -10,10 +10,12 @@ import {
 import { Circle, Image as KonvaImage, Layer, Line, Rect, Stage } from "react-konva";
 import { useTranslation } from "react-i18next";
 import type { Outline } from "./api";
+import type { CalibrateBy } from "./CalibrationWizard";
 import {
   distance,
   distanceToOutline,
   drawnOutline,
+  farthestPoints,
   nearestPoint,
   type Point,
   segments,
@@ -42,6 +44,8 @@ interface Props {
   /** Points placed so far with the "points" tool */
   placed: Point[];
   calibration: Point[];
+  /** Whether a click with the "calibrate" tool picks a line or places a point */
+  calibrateBy: CalibrateBy;
   onSelect(selection: string[], point: SelectedPoint | null): void;
   onChange(outline: Outline): void;
   onDrawn(outline: Outline): void;
@@ -379,6 +383,19 @@ export function EditorCanvas(props: Props) {
     }
   }
 
+  function outlineAt(at: Point, within: number): Outline | null {
+    let hit: Outline | null = null;
+    let nearest = within;
+    for (const outline of outlines) {
+      const d = distanceToOutline(at, outline);
+      if (d < nearest) {
+        nearest = d;
+        hit = outline;
+      }
+    }
+    return hit;
+  }
+
   function onClick(event: ReactPointerEvent, at: Point) {
     if (tool === "points") {
       const { placed } = props;
@@ -388,17 +405,12 @@ export function EditorCanvas(props: Props) {
         return finishPlacing(true);
       props.onPlaced([...placed, at]);
     } else if (tool === "calibrate") {
-      if (props.calibration.length < 2) props.onCalibration([...props.calibration, at]);
+      if (props.calibrateBy === "line") {
+        const line = outlineAt(at, reach(event));
+        if (line) props.onCalibration(farthestPoints(line.points));
+      } else if (props.calibration.length < 2) props.onCalibration([...props.calibration, at]);
     } else {
-      let hit: string | null = null;
-      let nearest = reach(event);
-      for (const outline of outlines) {
-        const d = distanceToOutline(at, outline);
-        if (d < nearest) {
-          nearest = d;
-          hit = outline.id;
-        }
-      }
+      const hit = outlineAt(at, reach(event))?.id ?? null;
       const toggle =
         event.shiftKey || event.ctrlKey || event.metaKey || event.pointerType === "touch";
       if (hit === null) props.onSelect(toggle && event.pointerType !== "touch" ? selection : [], null);
@@ -426,7 +438,7 @@ export function EditorCanvas(props: Props) {
   return (
     <div
       ref={container}
-      className={`canvas tool-${tool}${spaceHeld || locked ? " panning" : ""}`}
+      className={`canvas tool-${tool}${tool === "calibrate" ? ` by-${props.calibrateBy}` : ""}${spaceHeld || locked ? " panning" : ""}`}
       role="application"
       aria-label={t("editor.canvas")}
       onPointerDown={onPointerDown}

@@ -5,6 +5,7 @@ import {
   closeOutline,
   distanceToOutline,
   drawnOutline,
+  farthestPoints,
   joinOutlines,
   type Point,
   segments,
@@ -19,6 +20,23 @@ const outline = (points: Point[], closed = false, id = "a"): Outline => ({
   closed,
   origin: "detected",
   edited: false,
+});
+
+describe("farthestPoints", () => {
+  test("the ends of a line", () => {
+    expect(farthestPoints([[0, 0], [10, 5]])).toEqual([[0, 0], [10, 5]]);
+  });
+  test("a slightly bent line with extra points, in either direction", () => {
+    const line: Point[] = [[0, 0], [30, 1], [60, 2], [62, 2], [100, 0]];
+    expect(farthestPoints(line)).toEqual([[0, 0], [100, 0]]);
+    expect(farthestPoints(line.toReversed())).toEqual([[100, 0], [0, 0]]);
+  });
+  test("a line whose end hooks back", () => {
+    expect(farthestPoints([[5, 3], [0, 0], [100, 0], [96, 3]])).toEqual([[0, 0], [100, 0]]);
+  });
+  test("a closed shape", () => {
+    expect(farthestPoints([[0, 0], [30, 0], [30, 40]])).toEqual([[0, 0], [30, 40]]);
+  });
 });
 
 describe("selfCrossings", () => {

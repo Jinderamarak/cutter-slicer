@@ -49,12 +49,19 @@ A closed outline that crosses itself is marked invalid at the crossing, and can'
 
 ## Calibration
 
-1. The user places two points on the image, zooming in for precision.
-2. They enter the real distance between them in mm.
+A drawing without a scale opens in a calibration wizard, and the rest of the editor follows once the scale is set. **Recalibrate**, under **More options**, opens it again.
+
+1. The user marks a known length in one of two ways:
+   - **Pick a line:** click a detected line, such as one drawn on the paper for this purpose. Its two farthest points become the ends, because a detected line usually has more than two points and may be slightly bent.
+   - **Place two points** anywhere on the image, zooming in for precision.
+
+   The ends can be dragged to adjust them.
+2. They enter the real distance between the ends in mm. The browser remembers it for the next drawing.
 3. The app stores `mm_per_px = distance_mm / distance_px`, and shows the width and height of the selected outline in mm.
 
 - Points must be at least 20 px apart and the distance greater than zero.
-- Scans get a starting scale from the scan resolution. Calibration can override it.
+- Scans get a starting scale from the scan resolution, so they skip the wizard. Calibration can override it.
+- A detected line follows the middle of the pen stroke, so its ends can be about half a pen width inside the ink.
 - Uploads have no scale until calibrated, even if the file contains a DPI value, because that value is often wrong.
 - A cutter can't be generated without a scale.
 

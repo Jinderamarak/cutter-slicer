@@ -37,7 +37,7 @@ For one household on its own network, with one printer. Users can draw and use a
 - **OUT-2** Mark every outline as closed or open.
 - **OUT-3** Edit, close and delete outlines.
 - **OUT-4** Draw new outlines with the image as a background.
-- **OUT-5** Set the scale from two points and a real distance.
+- **OUT-5** Set the scale from a drawn line of known length, or from two points and their real distance. A drawing without a scale asks for it first.
 - **OUT-6** Save drawings with their vector outlines; browse, rename, reopen and delete them.
 
 ### Cutters

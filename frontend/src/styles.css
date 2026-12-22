@@ -29,6 +29,10 @@ h1 {
 h2 {
   font-size: 1rem;
 }
+h3 {
+  margin: 0.4rem 0 0;
+  font-size: 0.95rem;
+}
 a {
   color: var(--accent);
 }
@@ -305,6 +309,9 @@ details pre {
 .canvas.tool-calibrate {
   cursor: crosshair;
 }
+.canvas.by-line {
+  cursor: pointer;
+}
 .canvas.panning {
   cursor: grab;
 }
@@ -399,6 +406,25 @@ aside label {
   grid-template-columns: 1fr 1fr;
   gap: 0.4rem;
 }
+.tools.main-first button {
+  font-size: 0.9rem;
+}
+.tools.main-first button:first-child {
+  grid-column: 1 / -1;
+  min-height: 3.5rem;
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+.more {
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+.more summary {
+  cursor: pointer;
+}
+.more[open] > * + * {
+  margin-top: 0.6rem;
+}
 .unit {
   display: flex;
   gap: 0.5rem;
@@ -426,9 +452,15 @@ input[aria-invalid="true"] {
   font-weight: 600;
 }
 .legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.3rem 1rem;
+  position: absolute;
+  bottom: 0.75rem;
+  left: 0.75rem;
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.4rem 0.6rem;
+  background: rgb(255 255 255 / 85%);
+  border-radius: 6px;
+  pointer-events: none;
   font-size: 0.85rem;
   list-style: none;
 }
