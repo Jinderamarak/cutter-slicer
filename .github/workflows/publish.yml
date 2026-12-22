@@ -1,0 +1,76 @@
+name: Publish image
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/jinderamarak/cutter-slicer
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Check the backend
+        working-directory: backend
+        run: |
+          uv sync --locked
+          uv run ruff check
+          uv run ruff format --check
+          uv run pytest
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - name: Check the frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run check
+          npm test
+
+  publish:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+
+      # Also adds the latest tag
+      - uses: docker/metadata-action@v6
+        id: meta
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+      # The test job has no PrusaSlicer, so it skips the tests that slice for real
+      - name: Test slicing in the image
+        working-directory: backend
+        run: |
+          docker run --rm -v ./tests:/tests:ro "$IMAGE:latest" sh -c \
+            "UV_NO_DEV=0 uv run --with pytest --with httpx2 pytest -p no:cacheprovider /tests/test_slicer.py"
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # Pushes the image that was just tested, without building it again
+      - run: docker push --all-tags "$IMAGE"

@@ -7,10 +7,19 @@ A self-hosted web app that turns a drawing on paper into a 3D printed cutter for
 ## Run it
 
 ```sh
-docker compose up -d --build
+docker compose up -d
 ```
 
 Then open `http://<server>:8000`. Everything is stored in the `data` volume. There is no login, so keep it on your home network.
+
+This downloads the published image, which is for amd64 only. To update it later:
+
+```sh
+docker compose pull
+docker compose up -d
+```
+
+To build the image from source instead, use `docker compose up -d --build`. Your build is then used until the next `docker compose pull`.
 
 To print from the app, copy `.env.example` to `.env`, fill in the address and API key of your OctoPrint, and run the command again. Without them, you can still download the G-code. If the app can't reach OctoPrint, the reason is on the **Prints** page and in `docker compose logs`.
 
@@ -34,7 +43,7 @@ In PowerShell, set the folder first with `$env:DATA_DIR = "../data"`.
 Slicing needs PrusaSlicer. If `prusa-slicer` isn't on the path, set `PRUSA_SLICER` to the program, which on Windows is `prusa-slicer-console.exe`. Without it, the tests that slice for real are skipped. They can also run in the image, from `backend/`:
 
 ```sh
-docker run --rm -v ./tests:/tests:ro cutter-slicer sh -c \
+docker run --rm -v ./tests:/tests:ro ghcr.io/jinderamarak/cutter-slicer sh -c \
   "UV_NO_DEV=0 uv run --with pytest --with httpx2 pytest -p no:cacheprovider /tests/test_slicer.py"
 ```
 
@@ -48,6 +57,17 @@ npm test
 npm run check    # types
 npm run api      # after changing the API: regenerates src/api.gen.ts
 ```
+
+### Releasing
+
+Push a version tag:
+
+```sh
+git tag v1.2.3
+git push origin v1.2.3
+```
+
+GitHub Actions then runs the tests and, if they pass, publishes `ghcr.io/jinderamarak/cutter-slicer` with the tags `1.2.3`, `1.2` and `latest`. Other pushes publish nothing.
 
 ### Translations
 

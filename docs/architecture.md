@@ -105,6 +105,7 @@ The scale comes from the scan resolution, but only if the size of the image conf
 ## Deployment
 
 - One image, built in stages: frontend build, then a Python runtime with PrusaSlicer and the built frontend.
+- Pushing a version tag publishes the image to `ghcr.io/jinderamarak/cutter-slicer`, for amd64 only.
 - One volume at `/data`, holding the database and all files. Backing up means copying it while the app is stopped.
 - Scanner and OctoPrint are addressed by IP or host name, so no network discovery from inside Docker is needed.
 
