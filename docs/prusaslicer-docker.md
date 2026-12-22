@@ -59,7 +59,7 @@ It also worked with a read-only root filesystem, all capabilities dropped and an
 - **Models are centred on the bed by default.** Don't pass `--dont-arrange`: it keeps the STL's coordinates, and a model centred on the origin then counts as outside the bed. `--center X,Y` works if another position is needed.
 - **`binary_gcode = 1` produces binary G-code**, even when the file is named `.gcode`. The app should reject this setting or turn it off, because estimates can't be read as text and OctoPrint may not accept it.
 - **No thumbnails** were written by the command line, on desktop or in Docker, although the profile asks for them.
-- **The image is large:** about 1.8 GB on disk (0.5 GB compressed) on its own, and 3.3 GB (0.9 GB compressed) with the app, because the package brings in the desktop libraries. An uncached build took about 4 minutes, so this layer should come early in the Dockerfile.
+- **The image is large:** about 1.8 GB on disk (0.5 GB compressed) on its own, and 2.7 GB (0.7 GB compressed) with the app, because the package brings in the desktop libraries. An uncached build took about 4 minutes, so this layer should come early in the Dockerfile.
 
 ## Not tested
 

@@ -18,7 +18,7 @@ RUN useradd --create-home --uid 1000 app && install -d -o app -g app /data /app
 COPY --from=ghcr.io/astral-sh/uv:0.13.17 /uv /usr/local/bin/uv
 USER app
 WORKDIR /app
-ENV UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1 UV_NO_DEV=1
+ENV UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1 UV_NO_DEV=1 UV_NO_CACHE=1
 COPY --chown=app backend/pyproject.toml backend/uv.lock backend/.python-version ./
 RUN uv sync --locked --no-install-project
 COPY --chown=app backend/src ./src
