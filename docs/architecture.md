@@ -37,7 +37,7 @@ Detection and slicing run in background jobs inside the backend, outside the req
 | **Outline** | id, drawing, points in image px, closed, origin (`detected` / `drawn`), edited |
 | **Cutter** | id, name, drawing, outline snapshot in px, `mm_per_px` snapshot, parameter overrides, created, updated. Generated: STL file and hash, thumbnail, size of the cut piece, warnings, generation error |
 | **Profile** | id, name, default flag, current revision |
-| **Profile revision** | id, profile, config file, PrusaSlicer version, bed shape, created |
+| **Profile revision** | id, profile, number, config, PrusaSlicer version, bed shape, created |
 | **Slice** | id, cutter, STL hash, profile revision, PrusaSlicer version, state (`slicing` / `done` / `failed`), G-code file, estimated time and filament, error, created |
 | **Print** | id, cutter, profile revision, slice, state, OctoPrint file name, progress, error, timestamps |
 
@@ -76,7 +76,8 @@ All under `/api`. FastAPI's generated OpenAPI schema is the detailed reference, 
 | `GET /cutters/{id}/thumbnail` | Library picture: the cutter from above, as used |
 | `GET, POST /profiles` | List and upload |
 | `PUT, PATCH, DELETE /profiles/{id}` | Replace, rename or set as default, delete |
-| `POST /slices` | Slice a cutter with a profile, without printing |
+| `GET /cutters/{id}/slices` | Slices of a cutter, and whether each is outdated |
+| `POST /slices` | Slice a cutter with a profile, without printing. Returns a matching slice if there is one |
 | `GET /slices/{id}` | Slicing status, estimates and errors |
 | `GET /slices/{id}/gcode` | Download the G-code |
 | `GET, POST /prints` | History; print a cutter with a profile, reusing a matching slice |
@@ -106,6 +107,7 @@ With no scanner configured, the **Scan** button is hidden. If the configured sca
 | `OCTOPRINT_API_KEY` | With the URL | OctoPrint access |
 | `SCANNER_URL` | No | Enables scanning. Base address, such as `https://scanner.local`; self-signed certificates are accepted |
 | `DATA_DIR` | No | Defaults to `/data` |
+| `PRUSA_SLICER` | No | The PrusaSlicer program. Already set up in the image; useful for development |
 
 ## Security
 

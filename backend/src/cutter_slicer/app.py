@@ -5,8 +5,9 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 from pathlib import Path
+from typing import Annotated
 
-from fastapi import APIRouter, FastAPI, HTTPException, Request, UploadFile
+from fastapi import APIRouter, FastAPI, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -17,21 +18,29 @@ from .drawings import Conflict, Drawings, NotFound
 from .events import EventHub
 from .geometry import PARAMETERS, CutterError
 from .images import MAX_UPLOAD_BYTES, ImageError
+from .profiles import Profiles
 from .schemas import (
     Calibration,
     CreateCutterRequest,
     Cutter,
     Drawing,
     DrawingSummary,
+    Name,
     ParameterDefaults,
     Preview,
     PreviewRequest,
+    Profile,
     RenameRequest,
     SavedOutlines,
     SaveOutlinesRequest,
+    Slice,
+    SliceRequest,
     Status,
     UpdateCutterRequest,
+    UpdateProfileRequest,
 )
+from .slicer import MAX_PROFILE_BYTES, Slicer, SlicerError
+from .slices import Slices
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -43,11 +52,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         events.start()
         db = Database(settings.data_dir / "app.db")
         drawings = Drawings(db, settings.data_dir, events)
-        app.state.cutters = Cutters(db, settings.data_dir, events)
+        cutters = Cutters(db, settings.data_dir, events)
+        slicer = Slicer(settings.slicer)
+        slices = Slices(db, settings.data_dir, slicer, cutters, events)
+        app.state.cutters = cutters
+        app.state.slicer = slicer
+        app.state.profiles = Profiles(db, slicer, events)
+        app.state.slices = slices
         app.state.events = events
         app.state.drawings = drawings
         drawings.start()
+        slices.start()
         yield
+        slices.stop()
         drawings.stop()
 
     app = FastAPI(
@@ -68,7 +85,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return JSONResponse({"detail": str(error)}, 409)
 
     @app.exception_handler(CutterError)
-    async def cutter_error(request: Request, error: CutterError) -> JSONResponse:
+    @app.exception_handler(SlicerError)
+    async def cannot_make(request: Request, error: CutterError | SlicerError) -> JSONResponse:
         return JSONResponse({"detail": str(error)}, 422)
 
     app.include_router(router, prefix="/api")
@@ -88,9 +106,17 @@ def _cutters(request: Request) -> Cutters:
     return request.app.state.cutters
 
 
+def _profiles(request: Request) -> Profiles:
+    return request.app.state.profiles
+
+
+def _slices(request: Request) -> Slices:
+    return request.app.state.slices
+
+
 @router.get("/status")
-def get_status() -> Status:
-    return Status(ok=True)
+def get_status(request: Request) -> Status:
+    return Status(ok=True, slicer_version=request.app.state.slicer.version())
 
 
 @router.get("/events", response_class=StreamingResponse)
@@ -211,6 +237,7 @@ def update_cutter(request: Request, cutter_id: str, body: UpdateCutterRequest) -
 @router.delete("/cutters/{cutter_id}", status_code=204)
 def delete_cutter(request: Request, cutter_id: str) -> None:
     _cutters(request).delete(cutter_id)
+    _slices(request).remove_unused_files()
 
 
 # These files change with the parameters, so browsers must ask again
@@ -220,13 +247,64 @@ _NO_CACHE = {"Cache-Control": "no-cache"}
 @router.get("/cutters/{cutter_id}/model.stl", response_class=FileResponse)
 def get_cutter_model(request: Request, cutter_id: str) -> FileResponse:
     cutter, path = _cutters(request).file(cutter_id, "model.stl")
-    name = "".join("_" if c in '<>:"/\\|?*' or ord(c) < 32 else c for c in cutter.name)
-    return FileResponse(path, media_type="model/stl", filename=f"{name}.stl", headers=_NO_CACHE)
+    name = f"{_file_name(cutter.name)}.stl"
+    return FileResponse(path, media_type="model/stl", filename=name, headers=_NO_CACHE)
+
+
+def _file_name(name: str) -> str:
+    return "".join("_" if c in '<>:"/\\|?*' or ord(c) < 32 else c for c in name)
 
 
 @router.get("/cutters/{cutter_id}/thumbnail", response_class=FileResponse)
 def get_cutter_thumbnail(request: Request, cutter_id: str) -> FileResponse:
     return FileResponse(_cutters(request).file(cutter_id, "thumbnail.png")[1], headers=_NO_CACHE)
+
+
+@router.get("/profiles")
+def list_profiles(request: Request) -> list[Profile]:
+    return _profiles(request).all()
+
+
+@router.post("/profiles", status_code=201)
+def upload_profile(request: Request, name: Annotated[Name, Form()], config: UploadFile) -> Profile:
+    return _profiles(request).create(name, config.file.read(MAX_PROFILE_BYTES + 1))
+
+
+@router.put("/profiles/{profile_id}")
+def replace_profile(request: Request, profile_id: str, config: UploadFile) -> Profile:
+    return _profiles(request).replace(profile_id, config.file.read(MAX_PROFILE_BYTES + 1))
+
+
+@router.patch("/profiles/{profile_id}")
+def update_profile(request: Request, profile_id: str, body: UpdateProfileRequest) -> Profile:
+    return _profiles(request).update(profile_id, body.name, body.is_default)
+
+
+@router.delete("/profiles/{profile_id}", status_code=204)
+def delete_profile(request: Request, profile_id: str) -> None:
+    _profiles(request).delete(profile_id)
+    _slices(request).remove_unused_files()
+
+
+@router.get("/cutters/{cutter_id}/slices")
+def list_slices(request: Request, cutter_id: str) -> list[Slice]:
+    return _slices(request).for_cutter(cutter_id)
+
+
+@router.post("/slices", status_code=202)
+def create_slice(request: Request, body: SliceRequest) -> Slice:
+    return _slices(request).create(body.cutter_id, body.profile_id)
+
+
+@router.get("/slices/{slice_id}")
+def get_slice(request: Request, slice_id: str) -> Slice:
+    return _slices(request).get(slice_id)
+
+
+@router.get("/slices/{slice_id}/gcode", response_class=FileResponse)
+def get_slice_gcode(request: Request, slice_id: str) -> FileResponse:
+    name, path = _slices(request).gcode(slice_id)
+    return FileResponse(path, media_type="text/x-gcode", filename=f"{_file_name(name)}.gcode")
 
 
 def write_openapi() -> None:

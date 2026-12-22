@@ -17,7 +17,7 @@ On upload, the app:
 - Slices a small test cutter, and shows PrusaSlicer's error if that fails.
 - Reads the bed shape for the size check.
 
-Replacing a profile creates a new revision, so past prints still show what they used. One profile can be the default.
+Replacing a profile creates a new revision, so past prints still show what they used. Uploading the same config again changes nothing. One profile can be the default; the first one uploaded becomes it.
 
 ### Versions
 
@@ -36,6 +36,7 @@ prusa-slicer --export-gcode --load profile.ini --output cutter.gcode cutter.stl
 - One slicing job runs at a time, with a 5 minute limit.
 - Arguments are passed as a list, never through a shell.
 - G-code is reused when the same model, profile revision and PrusaSlicer version have been sliced before.
+- A slice interrupted by a restart becomes failed and isn't started again by itself, in case slicing caused the restart.
 - The estimated print time and filament use are read from the G-code and shown.
 
 ## OctoPrint

@@ -2,7 +2,7 @@
 
 A self-hosted web app that turns a drawing on paper into a 3D printed cutter for modelling clay. The [spec](docs/README.md) describes the whole product.
 
-**Status:** milestone 2 of the [roadmap](docs/roadmap.md). You can upload a drawing, correct or draw its outlines, set its real size, and turn outlines into cutters with a 3D preview and STL download. Slicing, printing and scanning in the app come next.
+**Status:** milestone 3 of the [roadmap](docs/roadmap.md). You can upload a drawing, correct or draw its outlines, set its real size, turn outlines into cutters with a 3D preview and STL download, and slice them with your own PrusaSlicer profiles. Printing and scanning from the app come next.
 
 ## Run it
 
@@ -26,6 +26,13 @@ uv run ruff check && uv run ruff format --check
 ```
 
 In PowerShell, set the folder first with `$env:DATA_DIR = "../data"`.
+
+Slicing needs PrusaSlicer. If `prusa-slicer` isn't on the path, set `PRUSA_SLICER` to the program, which on Windows is `prusa-slicer-console.exe`. Without it, the tests that slice for real are skipped. They can also run in the image, from `backend/`:
+
+```sh
+docker run --rm -v ./tests:/tests:ro cutter-slicer sh -c \
+  "UV_NO_DEV=0 uv run --with pytest --with httpx2 pytest -p no:cacheprovider /tests/test_slicer.py"
+```
 
 Frontend, in `frontend/`, with the backend running:
 

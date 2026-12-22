@@ -44,6 +44,15 @@ class Cutters:
             raise CutterError(cutter.error)
         return cutter, path
 
+    def model(self, cutter_id: str) -> tuple[str, bytes]:
+        """The model and its hash, which belong together even if the cutter is being changed."""
+        for _ in range(5):
+            cutter, path = self.file(cutter_id, "model.stl")
+            stl = path.read_bytes()
+            if hashlib.sha256(stl).hexdigest() == cutter.stl_hash:
+                return cutter.stl_hash, stl
+        raise CutterError("The model's file is damaged. Change and save a parameter to renew it.")
+
     # --- Generating ---
 
     def preview_outline(

@@ -3,6 +3,7 @@ import { api, type Cutter, errorMessage } from "./api";
 import { CutterWorkspace, PreviewInfo } from "./CutterWorkspace";
 import { useServerEvents } from "./events";
 import { drawingHref } from "./links";
+import { SliceSection } from "./SliceSection";
 import {
   ParameterFields,
   type ParameterTexts,
@@ -112,6 +113,7 @@ export function CutterPage({ id }: { id: string }) {
               </button>
             </div>
           </section>
+          <SliceSection cutterId={id} disabled={changed || !!cutter.error} />
           <section>
             <h2>Parameters</h2>
             {defaults && <ParameterFields defaults={defaults} texts={texts} onChange={setEdits} />}

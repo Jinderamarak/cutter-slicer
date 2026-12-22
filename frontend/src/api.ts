@@ -8,6 +8,9 @@ export type Calibration = Schemas["Calibration"];
 export type Cutter = Schemas["Cutter"];
 export type Preview = Schemas["Preview"];
 export type ParameterDefaults = Schemas["ParameterDefaults"];
+export type Profile = Schemas["Profile"];
+export type Slice = Schemas["Slice"];
+export type Status = Schemas["Status"];
 export type ParameterOverrides = Cutter["parameters"];
 type ChangedParameters = Partial<ParameterOverrides>;
 
@@ -56,6 +59,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 }
 
 const drawing = (id: string) => `/drawings/${encodeURIComponent(id)}`;
+const profile = (id: string) => `/profiles/${encodeURIComponent(id)}`;
 const cutter = (id: string) => `/cutters/${encodeURIComponent(id)}`;
 
 export const api = {
@@ -89,6 +93,28 @@ export const api = {
   /** The hash is only there to load the picture again when the model changes */
   cutterThumbnailUrl: (id: string, hash: string | null) =>
     `/api${cutter(id)}/thumbnail?v=${hash?.slice(0, 12) ?? ""}`,
+
+  status: () => request<Status>("GET", "/status"),
+  listProfiles: () => request<Profile[]>("GET", "/profiles"),
+  uploadProfile: (name: string, config: File) => {
+    const form = new FormData();
+    form.append("name", name);
+    form.append("config", config);
+    return request<Profile>("POST", "/profiles", form);
+  },
+  replaceProfile: (id: string, config: File) => {
+    const form = new FormData();
+    form.append("config", config);
+    return request<Profile>("PUT", profile(id), form);
+  },
+  updateProfile: (id: string, changes: { name?: string; is_default?: boolean }) =>
+    request<Profile>("PATCH", profile(id), changes),
+  deleteProfile: (id: string) => request<void>("DELETE", profile(id)),
+
+  listSlices: (cutterId: string) => request<Slice[]>("GET", `${cutter(cutterId)}/slices`),
+  slice: (cutterId: string, profileId: string) =>
+    request<Slice>("POST", "/slices", { cutter_id: cutterId, profile_id: profileId }),
+  gcodeUrl: (sliceId: string) => `/api/slices/${encodeURIComponent(sliceId)}/gcode`,
 };
 
 export function errorMessage(error: unknown): string {

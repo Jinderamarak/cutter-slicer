@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 
-type Kind = "drawing" | "cutter";
+type Kind = "drawing" | "cutter" | "profile" | "slice";
 type Listener = (kind: Kind, id: string | null) => void;
 
 const listeners = new Set<Listener>();
@@ -8,7 +8,7 @@ let source: EventSource | null = null;
 
 function connect() {
   source = new EventSource("/api/events");
-  const kinds: Kind[] = ["drawing", "cutter"];
+  const kinds: Kind[] = ["drawing", "cutter", "profile", "slice"];
   // Changes may have been missed while disconnected, so everyone reloads
   source.onopen = () =>
     listeners.forEach((listener) => kinds.forEach((kind) => listener(kind, null)));

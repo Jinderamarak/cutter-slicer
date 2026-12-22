@@ -5,7 +5,10 @@
       "name": "backend",
       "runtimeExecutable": "uv",
       "runtimeArgs": ["run", "--project", "backend", "uvicorn", "cutter_slicer.app:create_app", "--factory", "--port", "8000", "--timeout-graceful-shutdown", "3"],
-      "env": { "DATA_DIR": "data" },
+      "env": {
+        "DATA_DIR": "data",
+        "PRUSA_SLICER": "C:/Program Files/Prusa3D/PrusaSlicer/prusa-slicer-console.exe"
+      },
       "port": 8000
     },
     {

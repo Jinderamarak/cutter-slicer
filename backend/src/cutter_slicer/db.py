@@ -51,6 +51,40 @@ MIGRATIONS = [
     );
     CREATE INDEX cutters_by_drawing ON cutters (drawing_id);
     """,
+    """
+    CREATE TABLE profiles (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        is_default INTEGER NOT NULL,
+        created TEXT NOT NULL
+    );
+    CREATE UNIQUE INDEX one_default_profile ON profiles (is_default) WHERE is_default = 1;
+    CREATE TABLE profile_revisions (
+        id TEXT PRIMARY KEY,
+        profile_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        number INTEGER NOT NULL,
+        config TEXT NOT NULL,
+        slicer_version TEXT,
+        bed_shape TEXT NOT NULL,
+        created TEXT NOT NULL,
+        UNIQUE (profile_id, number)
+    );
+    CREATE TABLE slices (
+        id TEXT PRIMARY KEY,
+        cutter_id TEXT NOT NULL REFERENCES cutters(id) ON DELETE CASCADE,
+        stl_hash TEXT NOT NULL,
+        revision_id TEXT NOT NULL REFERENCES profile_revisions(id) ON DELETE CASCADE,
+        slicer_version TEXT NOT NULL,
+        state TEXT NOT NULL CHECK (state IN ('slicing', 'done', 'failed')),
+        error TEXT,
+        print_seconds INTEGER,
+        filament_mm REAL,
+        filament_g REAL,
+        created TEXT NOT NULL
+    );
+    CREATE INDEX slices_by_cutter ON slices (cutter_id);
+    CREATE INDEX slices_by_revision ON slices (revision_id);
+    """,
 ]
 
 

@@ -152,5 +152,52 @@ class UpdateCutterRequest(BaseModel):
     parameters: ParameterOverrides | None = None
 
 
+class Profile(BaseModel):
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
+    id: str
+    name: str
+    is_default: bool
+    # Goes up each time the profile is replaced
+    revision: int
+    # The PrusaSlicer that exported it
+    slicer_version: str | None
+    bed_width_mm: float
+    bed_depth_mm: float
+    warning: str | None
+    created: datetime
+    updated: datetime
+
+
+class UpdateProfileRequest(BaseModel):
+    name: Name | None = None
+    is_default: bool | None = None
+
+
+class Slice(BaseModel):
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
+    id: str
+    cutter_id: str
+    profile_id: str
+    profile_name: str
+    profile_revision: int
+    state: Literal["slicing", "done", "failed"]
+    # The cutter, profile or PrusaSlicer changed since then
+    outdated: bool
+    error: str | None
+    print_seconds: int | None
+    filament_mm: float | None
+    filament_g: float | None
+    created: datetime
+
+
+class SliceRequest(BaseModel):
+    cutter_id: str
+    profile_id: str
+
+
 class Status(BaseModel):
     ok: bool
+    # None if PrusaSlicer isn't available
+    slicer_version: str | None
