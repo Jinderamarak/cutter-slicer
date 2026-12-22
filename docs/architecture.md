@@ -29,6 +29,21 @@ flowchart LR
 
 Detection and slicing run in background jobs inside the backend, outside the request handlers. With one household and one printer, a separate job broker isn't needed. The backend must run as a **single process**, since it owns the jobs and OctoPrint polling.
 
+## Code layout
+
+Both sides are organised by feature.
+
+| Feature | Backend, `backend/src/cutter_slicer/` | Frontend, `frontend/src/features/` |
+|---|---|---|
+| Drawings and detecting their outlines | `drawings/` | `drawings/`, `editor/` |
+| Scanner | `scanning/` | `scanning/` |
+| Cutters and their geometry | `cutters/` | `cutters/` |
+| Profiles and slicing | `slicing/` | `profiles/` |
+| Prints and OctoPrint | `printing/` | `printing/` |
+
+- **Backend:** each feature has its endpoints in `routes.py`, its API models in `schemas.py` and its logic beside them. `core/` holds what all of them use, such as the database, events and messages, and `app.py` puts everything together. Features depend on each other in one direction only: `drawings` ← `scanning` and `cutters`, then `cutters` ← `slicing` ← `printing`. Only the endpoints may reach further, through `dependencies.py`. Tests are in folders with the same names.
+- **Frontend:** `api/`, `i18n/` and `shared/` are used by all features and never import from them. Each file has one component, and tests are next to what they test.
+
 ## Data model
 
 | Entity | Main fields |

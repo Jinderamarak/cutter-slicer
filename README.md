@@ -44,7 +44,7 @@ Slicing needs PrusaSlicer. If `prusa-slicer` isn't on the path, set `PRUSA_SLICE
 
 ```sh
 docker run --rm -v ./tests:/tests:ro ghcr.io/jinderamarak/cutter-slicer sh -c \
-  "UV_NO_DEV=0 uv run --with pytest --with httpx2 pytest -p no:cacheprovider /tests/test_slicer.py"
+  "UV_NO_DEV=0 uv run --with pytest --with httpx2 pytest -p no:cacheprovider --rootdir=/tests /tests/slicing/test_prusaslicer.py"
 ```
 
 Frontend, in `frontend/`, with the backend running:
@@ -55,7 +55,7 @@ npm ci
 npm run dev      # http://localhost:5173
 npm test
 npm run check    # types
-npm run api      # after changing the API: regenerates src/api.gen.ts
+npm run api      # after changing the API: regenerates src/api/api.gen.ts
 ```
 
 ### Releasing
@@ -73,11 +73,11 @@ GitHub Actions then runs the tests and, if they pass, publishes `ghcr.io/jindera
 
 The app is in English and Czech. Its texts are in two places:
 
-- The texts of the web app are in `frontend/src/locales/en.json` and `cs.json`.
-- The messages of the server, such as scanner, slicing and printing errors, are in English in `backend/src/cutter_slicer/messages.py`. The server sends a code with each one, and the web app translates it with `frontend/src/locales/server.cs.json`. After adding a message, run `npm run api`.
+- The texts of the web app are in `frontend/src/i18n/locales/en.json` and `cs.json`.
+- The messages of the server, such as scanner, slicing and printing errors, are in English in `backend/src/cutter_slicer/core/messages.py`. The server sends a code with each one, and the web app translates it with `frontend/src/i18n/locales/server.cs.json`. After adding a message, run `npm run api`.
 
 `npm run check`, `npm test` and `uv run pytest` find missing texts and placeholders. Technical details, and what PrusaSlicer says itself, stay in English.
 
-To add a language, translate both to new files next to the Czech ones, with the plural forms that the language needs, and list them in `frontend/src/i18n.ts`.
+To add a language, translate both to new files next to the Czech ones, with the plural forms that the language needs, and list them in `frontend/src/i18n/i18n.ts`.
 
 The app starts in the first language of the browser that it has, or in English. The picker in the navigation changes it, and the browser remembers the choice.

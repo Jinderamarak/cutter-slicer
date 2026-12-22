@@ -1,0 +1,233 @@
+/* Editor */
+.editor {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 20rem;
+  height: 100dvh;
+}
+.editor header {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 1rem;
+  align-items: baseline;
+  padding: 0.6rem 1rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.editor header h1 {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 1.1rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.editor header a,
+.editor header span {
+  white-space: nowrap;
+}
+.workspace {
+  position: relative;
+  min-height: 0;
+}
+.canvas {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #dfe2e6;
+  touch-action: none;
+  user-select: none;
+}
+.canvas.tool-freehand,
+.canvas.tool-points,
+.canvas.tool-connector,
+.canvas.tool-calibrate {
+  cursor: crosshair;
+}
+.canvas.by-line {
+  cursor: pointer;
+}
+.canvas.panning {
+  cursor: grab;
+}
+.zoom {
+  position: absolute;
+  right: 0.75rem;
+  bottom: 0.75rem;
+  display: flex;
+  gap: 0.35rem;
+  cursor: default;
+}
+.model {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #e9ecef;
+  touch-action: none;
+}
+.model canvas {
+  display: block;
+  cursor: grab;
+}
+.view-buttons {
+  position: absolute;
+  bottom: 0.75rem;
+  left: 0.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.drafts {
+  display: grid;
+  gap: 0.4rem;
+  list-style: none;
+}
+.drafts li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.4rem;
+}
+.drafts li button:first-child {
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.drafts .error {
+  grid-column: 1 / -1;
+}
+.parameter {
+  display: grid;
+  gap: 0.25rem;
+}
+.busy {
+  position: absolute;
+  top: 1rem;
+  left: 50%;
+  padding: 0.5rem 1rem;
+  color: white;
+  background: var(--ink);
+  border-radius: 6px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+aside {
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+  padding: 1rem;
+  overflow-y: auto;
+  background: var(--surface);
+  border-left: 1px solid var(--line);
+}
+aside section,
+aside form {
+  display: grid;
+  gap: 0.6rem;
+}
+aside section + section {
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+aside label {
+  display: grid;
+  gap: 0.25rem;
+}
+.tools {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem;
+}
+.tools.main-first button {
+  font-size: 0.9rem;
+}
+.tools.main-first button:first-child {
+  grid-column: 1 / -1;
+  min-height: 3.5rem;
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+.tools.main-first button:last-child {
+  grid-column: 1 / -1;
+}
+.more {
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+.more summary {
+  cursor: pointer;
+}
+.more > button,
+.more > .button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+}
+.more[open] > * + * {
+  margin-top: 0.6rem;
+}
+.unit {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+input.text,
+select {
+  width: 100%;
+}
+.unit input {
+  width: 6rem;
+}
+.unit input,
+input.text,
+select {
+  padding: 0.4rem 0.6rem;
+  border: 1px solid #aeb4ba;
+  border-radius: 6px;
+}
+input[aria-invalid="true"] {
+  border-color: var(--warn);
+}
+.size {
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+.legend {
+  position: absolute;
+  bottom: 0.75rem;
+  left: 0.75rem;
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.4rem 0.6rem;
+  background: rgb(255 255 255 / 85%);
+  border-radius: 6px;
+  pointer-events: none;
+  font-size: 0.85rem;
+  list-style: none;
+}
+.legend li::before {
+  display: inline-block;
+  width: 1.6rem;
+  margin-right: 0.4rem;
+  vertical-align: middle;
+  border-top: 3px solid #1d5fd1;
+  content: "";
+}
+.legend .open::before {
+  border-top: 3px dashed #d9480f;
+}
+.legend .connector::before {
+  border-top: 9px solid rgb(112 72 232 / 45%);
+}
+.legend .invalid::before {
+  border-color: #c2185b;
+}
+@media (max-width: 48rem) {
+  .editor {
+    grid-template: auto minmax(0, 1fr) minmax(0, 45%) / minmax(0, 1fr);
+  }
+  aside {
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
+}

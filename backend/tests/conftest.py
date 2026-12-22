@@ -7,6 +7,9 @@ from fastapi.testclient import TestClient
 from cutter_slicer.app import create_app
 from cutter_slicer.config import Settings
 
+# Tests import helpers from each other, also when only one file runs
+sys.path += [str(folder) for folder in Path(__file__).parent.iterdir() if folder.is_dir()]
+
 
 @pytest.fixture
 def slicer_behaviour(tmp_path_factory):
@@ -18,7 +21,7 @@ def slicer_behaviour(tmp_path_factory):
 
 @pytest.fixture
 def settings(tmp_path, slicer_behaviour):
-    fake = Path(__file__).with_name("fake_slicer.py")
+    fake = Path(__file__).parent / "fakes" / "slicer.py"
     return Settings(data_dir=tmp_path, slicer=(sys.executable, str(fake), str(slicer_behaviour)))
 
 

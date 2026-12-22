@@ -1,0 +1,133 @@
+:root {
+  --ink: #212529;
+  --quiet: #5c636a;
+  --line: #d5d9dd;
+  --surface: #ffffff;
+  --page: #f3f4f6;
+  --accent: #1d5fd1;
+  --warn: #a83a08;
+  font: 16px/1.45 system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--page);
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+h1,
+h2,
+p,
+ul {
+  margin: 0;
+  padding: 0;
+}
+h1 {
+  font-size: 1.5rem;
+}
+h2 {
+  font-size: 1rem;
+}
+h3 {
+  margin: 0.4rem 0 0;
+  font-size: 0.95rem;
+}
+a {
+  color: var(--accent);
+}
+button,
+input,
+select {
+  font: inherit;
+}
+button {
+  min-height: 2.4rem;
+  padding: 0.3rem 0.8rem;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid #aeb4ba;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.4rem;
+  padding: 0.3rem 0.8rem;
+  color: inherit;
+  text-decoration: none;
+  background: var(--surface);
+  border: 1px solid #aeb4ba;
+  border-radius: 6px;
+}
+.button:hover,
+button:hover:enabled {
+  border-color: var(--ink);
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+button.primary,
+button[aria-pressed="true"] {
+  color: white;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+:focus-visible {
+  outline: 3px solid #74a5f5;
+  outline-offset: 1px;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.quiet,
+.hint {
+  color: var(--quiet);
+}
+.hint {
+  font-size: 0.9rem;
+}
+.warn {
+  color: var(--warn);
+}
+.error {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  padding: 0.6rem 0.8rem;
+  color: #8f1414;
+  background: #fdecec;
+  border: 1px solid #f1b5b5;
+  border-radius: 6px;
+}
+
+.warning {
+  padding: 0.6rem 0.8rem;
+  color: #6b3a00;
+  background: #fff4dc;
+  border: 1px solid #ecce93;
+  border-radius: 6px;
+}
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+}
+nav select {
+  width: auto;
+  margin-left: auto;
+}
+nav a {
+  padding: 0.25rem 0;
+  text-decoration: none;
+}
+nav a[aria-current] {
+  color: inherit;
+  font-weight: 600;
+  border-bottom: 3px solid var(--accent);
+}
+

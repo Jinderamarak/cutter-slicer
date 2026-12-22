@@ -1,11 +1,11 @@
 import { useSyncExternalStore } from "react";
-import { CutterPage } from "./CutterPage";
-import { CuttersPage } from "./CuttersPage";
-import { DrawingsPage } from "./DrawingsPage";
-import { EditorPage } from "./EditorPage";
-import { NewCuttersPage } from "./NewCuttersPage";
-import { PrintsPage } from "./PrintsPage";
-import { ProfilesPage } from "./ProfilesPage";
+import { CutterPage } from "./features/cutters/CutterPage";
+import { CuttersPage } from "./features/cutters/CuttersPage";
+import { NewCuttersPage } from "./features/cutters/NewCuttersPage";
+import { DrawingsPage } from "./features/drawings/DrawingsPage";
+import { EditorPage } from "./features/editor/EditorPage";
+import { PrintsPage } from "./features/printing/history/PrintsPage";
+import { ProfilesPage } from "./features/profiles/ProfilesPage";
 
 const subscribe = (callback: () => void) => {
   window.addEventListener("hashchange", callback);
