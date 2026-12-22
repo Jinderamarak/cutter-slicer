@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, errorMessage, type Profile, type Slice } from "./api";
 import { useServerEvents } from "./events";
 import { formatDuration } from "./links";
+import { PrintControls } from "./PrintControls";
 
 interface Props {
   cutterId: string;
@@ -9,7 +10,7 @@ interface Props {
   disabled: boolean;
 }
 
-/** Slices a saved cutter with a profile, and offers the G-code. */
+/** Slices a saved cutter with a profile, offers the G-code, and prints it. */
 export function SliceSection({ cutterId, disabled }: Props) {
   const [profiles, setProfiles] = useState<Profile[] | null>(null);
   const [slices, setSlices] = useState<Slice[] | null>(null);
@@ -56,7 +57,7 @@ export function SliceSection({ cutterId, disabled }: Props) {
 
   return (
     <section>
-      <h2>Slicing</h2>
+      <h2>Print</h2>
       {error && (
         <p className="error" role="alert">
           {error}
@@ -96,11 +97,12 @@ export function SliceSection({ cutterId, disabled }: Props) {
             </>
           ) : (
             <div className="row">
-              <button className="primary" disabled={busy || disabled} onClick={() => void start()}>
+              <button disabled={busy || disabled} onClick={() => void start()}>
                 {busy ? "Slicing…" : slice ? "Slice again" : "Slice"}
               </button>
             </div>
           )}
+          <PrintControls cutterId={cutterId} profileId={profile.id} disabled={disabled} />
         </>
       )}
     </section>

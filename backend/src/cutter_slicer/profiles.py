@@ -21,6 +21,7 @@ CURRENT = """
            r.config, r.slicer_version, r.bed_shape, r.created AS updated
     FROM profiles p JOIN profile_revisions r ON r.profile_id = p.id
     WHERE r.number = (SELECT max(number) FROM profile_revisions WHERE profile_id = p.id)
+      AND p.deleted = 0
 """
 
 
@@ -46,7 +47,7 @@ class Profiles:
             # The first one becomes the default
             con.execute(
                 "INSERT INTO profiles (id, name, is_default, created)"
-                " VALUES (?, ?, NOT EXISTS (SELECT 1 FROM profiles), ?)",
+                " VALUES (?, ?, NOT EXISTS (SELECT 1 FROM profiles WHERE deleted = 0), ?)",
                 (profile_id, name, now()),
             )
             _add_revision(con, profile_id, 1, checked)
@@ -81,7 +82,21 @@ class Profiles:
     def delete(self, profile_id: str) -> None:
         with self.db.transaction() as con:
             read_profile_row(con, profile_id)
-            con.execute("DELETE FROM profiles WHERE id = ?", (profile_id,))
+            # Kept out of sight if the print history needs it, but only with the slices in it
+            con.execute(
+                "UPDATE profiles SET deleted = 1, is_default = 0 WHERE id = ?", (profile_id,)
+            )
+            con.execute(
+                "DELETE FROM slices WHERE id NOT IN (SELECT slice_id FROM prints) AND revision_id"
+                " IN (SELECT id FROM profile_revisions WHERE profile_id = ?)",
+                (profile_id,),
+            )
+            con.execute(
+                "DELETE FROM profiles WHERE id = ? AND id NOT IN (SELECT r.profile_id FROM prints p"
+                " JOIN slices s ON s.id = p.slice_id JOIN profile_revisions r"
+                " ON r.id = s.revision_id)",
+                (profile_id,),
+            )
         self._changed(profile_id)
 
     def _check(self, data: bytes) -> CheckedProfile:

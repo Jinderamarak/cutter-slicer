@@ -111,7 +111,9 @@ class Slices:
                 for row in same:
                     if row["state"] == "slicing" or self._path(row["id"]).is_file():
                         return _to_slice(self._row(con, row["id"]))
-                if not con.execute("SELECT 1 FROM cutters WHERE id = ?", (cutter_id,)).fetchone():
+                if not con.execute(
+                    "SELECT 1 FROM cutters WHERE id = ? AND deleted = 0", (cutter_id,)
+                ).fetchone():
                     raise NotFound
                 slice_id = str(uuid.uuid4())
                 con.execute(

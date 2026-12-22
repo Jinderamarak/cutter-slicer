@@ -6,6 +6,10 @@ services:
     restart: unless-stopped
     ports:
       - "8000:8000"
+    environment:
+      # From the .env file, see .env.example. Without them, printing is off.
+      OCTOPRINT_URL: ${OCTOPRINT_URL:-}
+      OCTOPRINT_API_KEY: ${OCTOPRINT_API_KEY:-}
     volumes:
       - data:/data
 

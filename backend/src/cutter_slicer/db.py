@@ -85,6 +85,27 @@ MIGRATIONS = [
     CREATE INDEX slices_by_cutter ON slices (cutter_id);
     CREATE INDEX slices_by_revision ON slices (revision_id);
     """,
+    """
+    ALTER TABLE cutters ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE profiles ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0;
+    CREATE TABLE prints (
+        id TEXT PRIMARY KEY,
+        cutter_id TEXT NOT NULL REFERENCES cutters(id),
+        slice_id TEXT NOT NULL REFERENCES slices(id),
+        state TEXT NOT NULL
+            CHECK (state IN ('slicing', 'uploading', 'printing', 'done', 'failed', 'cancelled')),
+        octoprint_path TEXT NOT NULL UNIQUE,
+        cancel_requested INTEGER NOT NULL DEFAULT 0,
+        error TEXT,
+        error_details TEXT,
+        print_seconds REAL,
+        created TEXT NOT NULL,
+        started TEXT,
+        finished TEXT
+    );
+    CREATE INDEX prints_by_cutter ON prints (cutter_id);
+    CREATE INDEX prints_by_slice ON prints (slice_id);
+    """,
 ]
 
 

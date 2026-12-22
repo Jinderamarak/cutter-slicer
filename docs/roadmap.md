@@ -14,7 +14,6 @@ Milestone 1 includes the project skeleton and Docker setup. PrusaSlicer in Docke
 
 ## Verify during implementation
 
-- **OctoPrint progress:** whether `completion` is 0–1 or 0–100. Check against the real server.
 - **Scan scale:** scan a ruler and compare it with the scale from the DPI.
 - **Detection values:** gap tolerance and smoothing, tuned on real drawings.
 - **Blade thickness:** test prints with 0.4 mm and 0.6 mm nozzles, pressed into clay.

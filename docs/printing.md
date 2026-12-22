@@ -46,8 +46,14 @@ Configured on the server with a URL and an API key. The key is never sent to the
 | Purpose | Call |
 |---|---|
 | Upload and start | `POST /api/files/local` with `print=true` |
+| Printer state | `GET /api/printer` |
 | Progress | `GET /api/job` |
+| Outcome | `GET /api/files/local/{path}`, where `prints.last` tells whether the last print of the file succeeded |
 | Cancel | `POST /api/job` with the `cancel` command |
+
+Tested with OctoPrint 2.0.3 and its virtual printer. It still offers the 1.x API, which the app uses. `completion` is 0–100, and is empty again after a cancelled print.
+
+Files are uploaded to the folder `cutter-slicer` and stay there after the print. The API key needs permission to upload files, print, and see the state.
 
 If the upload response shows that printing didn't start (`effectivePrint` is false), the print fails with a clear message.
 
@@ -87,5 +93,7 @@ stateDiagram-v2
 While a print is active, the backend polls OctoPrint every 2 seconds and pushes changes to all open browsers. Browsers never contact OctoPrint.
 
 - **OctoPrint unreachable:** the print stays in `printing`, and progress shows as unknown with the time of the last update. It isn't marked as failed, because the printer is probably still working.
+- **Interrupted upload:** if the connection breaks while sending, the app looks for the print in OctoPrint before calling it `failed`.
+- **Cancelling while OctoPrint is unreachable:** the app keeps trying, and shows the print as being cancelled until OctoPrint confirms it.
 - **Backend restart:** a print in `printing` resumes polling. One in `slicing` or `uploading` becomes `failed`, unless OctoPrint is already printing its file.
-- **Changed in OctoPrint:** each upload has a unique file name, so the app can tell its own job from others. If its job was cancelled there, the print becomes `cancelled`. If the outcome can't be determined, it becomes `failed` with the reason "outcome unknown".
+- **Changed in OctoPrint:** each upload has a unique file name, so the app can tell its own job from others, and never cancels another one. OctoPrint's record for the file tells how the print ended, even if that happened while the app was off. If its job was cancelled there, the print becomes `cancelled`. If the outcome can't be determined, it becomes `failed` with the reason "outcome unknown".

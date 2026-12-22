@@ -4,6 +4,7 @@ import { CuttersPage } from "./CuttersPage";
 import { DrawingsPage } from "./DrawingsPage";
 import { EditorPage } from "./EditorPage";
 import { NewCuttersPage } from "./NewCuttersPage";
+import { PrintsPage } from "./PrintsPage";
 import { ProfilesPage } from "./ProfilesPage";
 
 const subscribe = (callback: () => void) => {
@@ -23,6 +24,7 @@ export function App() {
   if (section === "drawings" && id) return <EditorPage key={id} id={id} />;
   if (section === "cutters" && id) return <CutterPage key={id} id={id} />;
   if (section === "cutters") return <CuttersPage />;
+  if (section === "prints") return <PrintsPage />;
   if (section === "profiles") return <ProfilesPage />;
   return <DrawingsPage />;
 }

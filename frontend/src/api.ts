@@ -10,6 +10,8 @@ export type Preview = Schemas["Preview"];
 export type ParameterDefaults = Schemas["ParameterDefaults"];
 export type Profile = Schemas["Profile"];
 export type Slice = Schemas["Slice"];
+export type Print = Schemas["Print"];
+export type PrinterStatus = Schemas["PrinterStatus"];
 export type Status = Schemas["Status"];
 export type ParameterOverrides = Cutter["parameters"];
 type ChangedParameters = Partial<ParameterOverrides>;
@@ -114,6 +116,17 @@ export const api = {
   listSlices: (cutterId: string) => request<Slice[]>("GET", `${cutter(cutterId)}/slices`),
   slice: (cutterId: string, profileId: string) =>
     request<Slice>("POST", "/slices", { cutter_id: cutterId, profile_id: profileId }),
+  printer: () => request<PrinterStatus>("GET", "/printer"),
+  listPrints: () => request<Print[]>("GET", "/prints"),
+  /** Only call this after the user has confirmed that the bed is clear */
+  print: (cutterId: string, profileId: string) =>
+    request<Print>("POST", "/prints", {
+      cutter_id: cutterId,
+      profile_id: profileId,
+      bed_clear: true,
+    }),
+  cancelPrint: (id: string) =>
+    request<Print>("POST", `/prints/${encodeURIComponent(id)}/cancel`),
   gcodeUrl: (sliceId: string) => `/api/slices/${encodeURIComponent(sliceId)}/gcode`,
 };
 

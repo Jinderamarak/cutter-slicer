@@ -39,7 +39,7 @@ Detection and slicing run in background jobs inside the backend, outside the req
 | **Profile** | id, name, default flag, current revision |
 | **Profile revision** | id, profile, number, config, PrusaSlicer version, bed shape, created |
 | **Slice** | id, cutter, STL hash, profile revision, PrusaSlicer version, state (`slicing` / `done` / `failed`), G-code file, estimated time and filament, error, created |
-| **Print** | id, cutter, profile revision, slice, state, OctoPrint file name, progress, error, timestamps |
+| **Print** | id, cutter, profile revision, slice, state, OctoPrint path, cancel requested, print time, error with details, timestamps. Progress is only kept in memory |
 
 **The vector outlines are the source; 3D models are generated from them.** An STL can be rebuilt at any time and is never edited or treated as the original.
 
@@ -58,7 +58,8 @@ All under `/api`. FastAPI's generated OpenAPI schema is the detailed reference, 
 
 | Endpoint | Purpose |
 |---|---|
-| `GET /status` | Which integrations are configured and reachable; PrusaSlicer version |
+| `GET /status` | Health check; PrusaSlicer version |
+| `GET /printer` | Whether OctoPrint is configured, and whether a print can start now or why not |
 | `GET /drawings` | List saved drawings |
 | `POST /drawings` | Upload an image and start detection |
 | `POST /drawings/scan` | Scan and start detection |

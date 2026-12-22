@@ -1,5 +1,6 @@
 import base64
 import json
+import logging
 import sys
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -18,6 +19,8 @@ from .drawings import Conflict, Drawings, NotFound
 from .events import EventHub
 from .geometry import PARAMETERS, CutterError
 from .images import MAX_UPLOAD_BYTES, ImageError
+from .octoprint import OctoPrint
+from .prints import Prints
 from .profiles import Profiles
 from .schemas import (
     Calibration,
@@ -29,6 +32,9 @@ from .schemas import (
     ParameterDefaults,
     Preview,
     PreviewRequest,
+    Print,
+    PrinterStatus,
+    PrintRequest,
     Profile,
     RenameRequest,
     SavedOutlines,
@@ -45,6 +51,8 @@ from .slices import Slices
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings.from_env()
+    logging.basicConfig(format="%(levelname)s: %(name)s: %(message)s")
+    logging.getLogger("cutter_slicer").setLevel(logging.INFO)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -59,11 +67,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.slicer = slicer
         app.state.profiles = Profiles(db, slicer, events)
         app.state.slices = slices
+        octoprint = (
+            OctoPrint(settings.octoprint_url, settings.octoprint_api_key)
+            if settings.octoprint_url
+            else None
+        )
+        prints = Prints(db, slices, octoprint, events)
+        app.state.prints = prints
         app.state.events = events
         app.state.drawings = drawings
         drawings.start()
         slices.start()
+        prints.start()
         yield
+        prints.stop()
         slices.stop()
         drawings.stop()
 
@@ -108,6 +125,10 @@ def _cutters(request: Request) -> Cutters:
 
 def _profiles(request: Request) -> Profiles:
     return request.app.state.profiles
+
+
+def _prints(request: Request) -> Prints:
+    return request.app.state.prints
 
 
 def _slices(request: Request) -> Slices:
@@ -305,6 +326,31 @@ def get_slice(request: Request, slice_id: str) -> Slice:
 def get_slice_gcode(request: Request, slice_id: str) -> FileResponse:
     name, path = _slices(request).gcode(slice_id)
     return FileResponse(path, media_type="text/x-gcode", filename=f"{_file_name(name)}.gcode")
+
+
+@router.get("/printer")
+def get_printer(request: Request) -> PrinterStatus:
+    return _prints(request).printer()
+
+
+@router.get("/prints")
+def list_prints(request: Request) -> list[Print]:
+    return _prints(request).all()
+
+
+@router.post("/prints", status_code=202)
+def start_print(request: Request, body: PrintRequest) -> Print:
+    return _prints(request).create(body.cutter_id, body.profile_id)
+
+
+@router.get("/prints/{print_id}")
+def get_print(request: Request, print_id: str) -> Print:
+    return _prints(request).get(print_id)
+
+
+@router.post("/prints/{print_id}/cancel", status_code=202)
+def cancel_print(request: Request, print_id: str) -> Print:
+    return _prints(request).cancel(print_id)
 
 
 def write_openapi() -> None:

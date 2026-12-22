@@ -31,7 +31,9 @@ class Cutters:
 
     def all(self) -> list[Cutter]:
         with self.db.connect() as con:
-            rows = con.execute("SELECT * FROM cutters ORDER BY created DESC, id").fetchall()
+            rows = con.execute(
+                "SELECT * FROM cutters WHERE deleted = 0 ORDER BY created DESC, id"
+            ).fetchall()
         return [_to_cutter(row) for row in rows]
 
     def get(self, cutter_id: str) -> Cutter:
@@ -185,7 +187,19 @@ class Cutters:
         with self.lock:
             with self.db.transaction() as con:
                 _row(con, cutter_id)
-                con.execute("DELETE FROM cutters WHERE id = ?", (cutter_id,))
+                # Kept out of sight if the print history needs it, but only with the slices in it
+                con.execute(
+                    "UPDATE cutters SET deleted = 1, drawing_id = NULL WHERE id = ?", (cutter_id,)
+                )
+                con.execute(
+                    "DELETE FROM slices WHERE cutter_id = ?"
+                    " AND id NOT IN (SELECT slice_id FROM prints)",
+                    (cutter_id,),
+                )
+                con.execute(
+                    "DELETE FROM cutters WHERE id = ? AND id NOT IN (SELECT cutter_id FROM prints)",
+                    (cutter_id,),
+                )
             shutil.rmtree(self.files / cutter_id, ignore_errors=True)
         self._changed(cutter_id)
 
@@ -194,7 +208,7 @@ class Cutters:
 
 
 def _row(con: sqlite3.Connection, cutter_id: str) -> sqlite3.Row:
-    row = con.execute("SELECT * FROM cutters WHERE id = ?", (cutter_id,)).fetchone()
+    row = con.execute("SELECT * FROM cutters WHERE id = ? AND deleted = 0", (cutter_id,)).fetchone()
     if row is None:
         raise NotFound
     return row

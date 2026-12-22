@@ -10,6 +10,9 @@ if "--help" in sys.argv:
 
 behaviour = Path(sys.argv[1]).read_text()
 print("10 => Processing triangulated mesh")
+while behaviour == "wait":  # until told otherwise
+    time.sleep(0.05)
+    behaviour = Path(sys.argv[1]).read_text()
 if behaviour == "silent":
     sys.exit()
 if behaviour == "message":

@@ -5,6 +5,7 @@ description = "Turns drawings into 3D printed cutters"
 requires-python = ">=3.13"
 dependencies = [
     "fastapi>=0.168.4",
+    "httpx2>=2.18.1",
     "manifold3d>=4.0.0",
     "networkx>=3.7",
     "numpy>=2.5.5",
@@ -33,7 +34,6 @@ select = ["E", "F", "I", "B", "UP"]
 
 [dependency-groups]
 dev = [
-    "httpx2>=2.18.1",
     "pytest>=9.2.0",
     "ruff>=0.17.8",
 ]

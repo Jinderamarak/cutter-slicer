@@ -7,12 +7,12 @@ COPY frontend/ ./
 RUN npm run build
 
 FROM debian:testing-20261218-slim
-# PrusaSlicer from a dated snapshot, so that every build has the same version. To upgrade, change
+# The certificates are for reaching OctoPrint over HTTPS. PrusaSlicer comes from a dated snapshot, so that every build has the same version. To upgrade, change
 # the date and the version together, see docs/prusaslicer-docker.md
 RUN rm -f /etc/apt/sources.list.d/* /etc/apt/sources.list \
  && printf 'Types: deb\nURIs: http://snapshot.debian.org/archive/debian/20261220T000000Z\nSuites: testing\nComponents: main\nSigned-By: /usr/share/keyrings/debian-archive-keyring.gpg\nCheck-Valid-Until: no\n' > /etc/apt/sources.list.d/snapshot.sources \
  && apt-get update \
- && apt-get install -y --no-install-recommends prusa-slicer=2.9.6+dfsg-2+b1 \
+ && apt-get install -y --no-install-recommends ca-certificates prusa-slicer=2.9.6+dfsg-2+b1 \
  && rm -rf /var/lib/apt/lists/*
 RUN useradd --create-home --uid 1000 app && install -d -o app -g app /data /app
 COPY --from=ghcr.io/astral-sh/uv:0.13.17 /uv /usr/local/bin/uv

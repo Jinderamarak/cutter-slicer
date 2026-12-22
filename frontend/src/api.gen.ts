@@ -370,6 +370,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/printer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Printer */
+        get: operations["get_printer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/prints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Prints */
+        get: operations["list_prints"];
+        put?: never;
+        /** Start Print */
+        post: operations["start_print"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/prints/{print_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Print */
+        get: operations["get_print"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/prints/{print_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Print */
+        post: operations["cancel_print"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -612,6 +681,75 @@ export interface components {
             cutter_id?: string | null;
             /** @default {} */
             parameters: components["schemas"]["ParameterOverrides"];
+        };
+        /** Print */
+        Print: {
+            /** Id */
+            id: string;
+            /** Cutter Id */
+            cutter_id: string | null;
+            /** Cutter Name */
+            cutter_name: string;
+            /** Profile Name */
+            profile_name: string;
+            /** Profile Revision */
+            profile_revision: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "slicing" | "uploading" | "printing" | "done" | "failed" | "cancelled";
+            /** Cancelling */
+            cancelling: boolean;
+            /** Percent */
+            percent: number | null;
+            /** Elapsed Seconds */
+            elapsed_seconds: number | null;
+            /** Remaining Seconds */
+            remaining_seconds: number | null;
+            /** Paused */
+            paused: boolean;
+            /** Progress Updated */
+            progress_updated: string | null;
+            /** Connection Problem */
+            connection_problem: string | null;
+            /** Print Seconds */
+            print_seconds: number | null;
+            /** Error */
+            error: string | null;
+            /** Error Details */
+            error_details: string | null;
+            /**
+             * Created
+             * Format: date-time
+             */
+            created: string;
+            /** Finished */
+            finished: string | null;
+        };
+        /** PrintRequest */
+        PrintRequest: {
+            /** Cutter Id */
+            cutter_id: string;
+            /** Profile Id */
+            profile_id: string;
+            /**
+             * Bed Clear
+             * @description The user has checked the bed
+             * @constant
+             */
+            bed_clear: true;
+        };
+        /** PrinterStatus */
+        PrinterStatus: {
+            /** Configured */
+            configured: boolean;
+            /** Ready */
+            ready: boolean;
+            /** Message */
+            message: string | null;
+            /** Details */
+            details: string | null;
         };
         /** Profile */
         Profile: {
@@ -1609,6 +1747,141 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_printer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrinterStatus"];
+                };
+            };
+        };
+    };
+    list_prints: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Print"][];
+                };
+            };
+        };
+    };
+    start_print: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrintRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Print"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_print: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                print_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Print"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_print: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                print_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Print"];
+                };
             };
             /** @description Validation Error */
             422: {

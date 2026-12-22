@@ -197,6 +197,48 @@ class SliceRequest(BaseModel):
     profile_id: str
 
 
+class Print(BaseModel):
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
+    id: str
+    # None if the cutter was deleted since
+    cutter_id: str | None
+    cutter_name: str
+    profile_name: str
+    profile_revision: int
+    state: Literal["slicing", "uploading", "printing", "done", "failed", "cancelled"]
+    # Asked for, but not confirmed by OctoPrint yet
+    cancelling: bool
+    # Live values while printing, None if unknown
+    percent: float | None
+    elapsed_seconds: int | None
+    remaining_seconds: int | None
+    paused: bool
+    progress_updated: datetime | None
+    connection_problem: str | None
+    # Total time, once done
+    print_seconds: float | None
+    error: str | None
+    error_details: str | None
+    created: datetime
+    finished: datetime | None
+
+
+class PrintRequest(BaseModel):
+    cutter_id: str
+    profile_id: str
+    bed_clear: Annotated[Literal[True], Field(description="The user has checked the bed")]
+
+
+class PrinterStatus(BaseModel):
+    # False if printing isn't set up on this server
+    configured: bool
+    ready: bool
+    # Why the printer isn't ready, and the technical cause if there is one
+    message: str | None
+    details: str | None
+
+
 class Status(BaseModel):
     ok: bool
     # None if PrusaSlicer isn't available
