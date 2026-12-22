@@ -59,7 +59,7 @@ export function farthestPoints(points: Point[]): [Point, Point] {
   return farthest;
 }
 
-export function size(points: Point[]): { width: number; height: number } {
+function bounds(points: Point[]) {
   let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
   for (const [x, y] of points) {
     left = Math.min(left, x);
@@ -67,6 +67,11 @@ export function size(points: Point[]): { width: number; height: number } {
     top = Math.min(top, y);
     bottom = Math.max(bottom, y);
   }
+  return { left, top, right, bottom };
+}
+
+export function size(points: Point[]): { width: number; height: number } {
+  const { left, top, right, bottom } = bounds(points);
   return { width: right - left, height: bottom - top };
 }
 
@@ -135,6 +140,49 @@ function intersection(a: Point, b: Point, c: Point, d: Point): Point | null {
   const t = (qx * sy - qy * sx) / cross;
   const u = (qx * ry - qy * rx) / cross;
   return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? [a[0] + t * rx, a[1] + t * ry] : null;
+}
+
+const near = (a: ReturnType<typeof bounds>, b: ReturnType<typeof bounds>, within: number) =>
+  a.left <= b.right + within &&
+  b.left <= a.right + within &&
+  a.top <= b.bottom + within &&
+  b.top <= a.bottom + within;
+
+/** Whether two outlines cross, or an open one ends at the other. */
+function touch(a: Outline, b: Outline, within: number): boolean {
+  const endsAt = (line: Outline, other: Outline) =>
+    !line.closed && ends(line.points).some((end) => distanceToOutline(end, other) <= within);
+  if (endsAt(a, b) || endsAt(b, a)) return true;
+  const box = bounds(b.points);
+  return segments(a).some(([i, j]) => {
+    const [p, q] = [a.points[i]!, a.points[j]!];
+    return (
+      near(bounds([p, q]), box, 0) &&
+      segments(b).some(([k, l]) => intersection(p, q, b.points[k]!, b.points[l]!))
+    );
+  });
+}
+
+/** Groups the outlines that touch, directly or through others. Each group makes one cutter. */
+export function connectedShapes(outlines: Outline[], within: number): Outline[][] {
+  const boxes = outlines.map((outline) => bounds(outline.points));
+  const left = new Set(outlines.keys());
+  const shapes: Outline[][] = [];
+  for (const first of left) {
+    left.delete(first);
+    const shape = [first];
+    // The shape grows while this goes through it
+    for (const i of shape) {
+      for (const j of left) {
+        if (!near(boxes[i]!, boxes[j]!, within)) continue;
+        if (!touch(outlines[i]!, outlines[j]!, within)) continue;
+        left.delete(j);
+        shape.push(j);
+      }
+    }
+    shapes.push(shape.sort((a, b) => a - b).map((i) => outlines[i]!));
+  }
+  return shapes;
 }
 
 /** Removes points that lie within the tolerance of a straight line (Douglas-Peucker). */

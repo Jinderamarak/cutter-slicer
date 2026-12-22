@@ -2,8 +2,9 @@ import i18n, { formatLocale } from "./i18n";
 
 export const drawingHref = (id: string) => `#/drawings/${id}`;
 export const cutterHref = (id: string) => `#/cutters/${id}`;
-export const newCuttersHref = (drawingId: string, outlineIds: string[]) =>
-  `#/drawings/${drawingId}/cutters?outlines=${outlineIds.join(",")}`;
+/** With the ids of the outlines that make up each cutter */
+export const newCuttersHref = (drawingId: string, cutters: string[][]) =>
+  `#/drawings/${drawingId}/cutters?${cutters.map((ids) => `outlines=${ids.join(",")}`).join("&")}`;
 
 /** "1 h 5 min", or seconds when it's less than a minute. */
 export function formatDuration(seconds: number): string {

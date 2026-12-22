@@ -109,6 +109,14 @@ MIGRATIONS = [
     """
     ALTER TABLE cutters ADD COLUMN closed INTEGER NOT NULL DEFAULT 1;
     """,
+    """
+    ALTER TABLE cutters ADD COLUMN lines TEXT NOT NULL DEFAULT '[]';
+    UPDATE cutters SET lines = json_array(json_object(
+        'points', json(points), 'closed', json(CASE closed WHEN 0 THEN 'false' ELSE 'true' END)
+    ));
+    ALTER TABLE cutters DROP COLUMN points;
+    ALTER TABLE cutters DROP COLUMN closed;
+    """,
 ]
 
 

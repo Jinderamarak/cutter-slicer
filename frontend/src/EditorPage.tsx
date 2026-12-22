@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, ApiError, type Drawing, errorMessage, type Outline } from "./api";
 import { EditorCanvas, type SelectedPoint, type Tool } from "./EditorCanvas";
@@ -12,6 +12,7 @@ import { useServerEvents } from "./events";
 import {
   canClose,
   closeOutline,
+  connectedShapes,
   drawnOutline,
   joinOutlines,
   type Point,
@@ -71,6 +72,7 @@ function Editor({ initial, image }: { initial: Drawing; image: HTMLImageElement 
   const [drawing, setDrawing] = useState(initial);
   const [history, setHistory] = useState<History<Outline[]>>(() => startHistory(initial.outlines));
   const [selection, setSelection] = useState<string[]>([]);
+  const [clicked, setClicked] = useState<string | null>(null);
   const [selectedPoint, setSelectedPoint] = useState<SelectedPoint | null>(null);
   const [tool, setTool] = useState<Tool>(initial.mm_per_px === null ? "calibrate" : "select");
   const [placed, setPlaced] = useState<Point[]>([]);
@@ -100,6 +102,10 @@ function Editor({ initial, image }: { initial: Drawing; image: HTMLImageElement 
   }, [saveState]);
 
   const outlines = history.present;
+  const shapes = useMemo(
+    () => connectedShapes(outlines, drawing.join_distance),
+    [outlines, drawing.join_distance],
+  );
   const detecting = drawing.detection_state === "running";
   const locked = detecting || starting || saveState === "conflict";
 
@@ -161,7 +167,16 @@ function Editor({ initial, image }: { initial: Drawing; image: HTMLImageElement 
 
   // --- Actions ---
 
-  const selected = outlines.filter((outline) => selection.includes(outline.id));
+  const selected = useMemo(
+    () => outlines.filter((outline) => selection.includes(outline.id)),
+    [outlines, selection],
+  );
+  // Only from what is selected, so that a line can be left out
+  const selectedShapes = useMemo(
+    () => connectedShapes(selected, drawing.join_distance),
+    [selected, drawing.join_distance],
+  );
+  const combined = selectedShapes.length === 1 && selected.length > 1;
   const single = selected.length === 1 ? selected[0] : undefined;
   const point = selectedPoint && single?.id === selectedPoint.outline ? selectedPoint : null;
   const canDeletePoint = !!point && !!single && single.points.length > (single.closed ? 3 : 2);
@@ -202,7 +217,10 @@ function Editor({ initial, image }: { initial: Drawing; image: HTMLImageElement 
     setStarting(true);
     // The server makes them from the saved outlines
     if (await saver.flush()) {
-      window.location.hash = newCuttersHref(id, selection);
+      window.location.hash = newCuttersHref(
+        id,
+        selectedShapes.map((shape) => shape.map((outline) => outline.id)),
+      );
     } else {
       setError(t("editor.notSavedYet"));
       setStarting(false);
@@ -300,6 +318,7 @@ function Editor({ initial, image }: { initial: Drawing; image: HTMLImageElement 
           height={drawing.height}
           imageOpacity={opacity}
           outlines={outlines}
+          shapes={shapes}
           selection={selection}
           selectedPoint={point}
           tool={tool}
@@ -307,8 +326,9 @@ function Editor({ initial, image }: { initial: Drawing; image: HTMLImageElement 
           placed={placed}
           calibration={calibration}
           calibrateBy={calibrateBy}
-          onSelect={(next, nextPoint) => {
+          onSelect={(next, nextPoint, nextClicked) => {
             setSelection(next);
+            setClicked(nextClicked ?? null);
             setSelectedPoint(nextPoint);
           }}
           onChange={replace}
@@ -414,6 +434,15 @@ function Editor({ initial, image }: { initial: Drawing; image: HTMLImageElement 
                 <p>{t("editor.selection.count", { count: selected.length })}</p>
               )}
               {single && <OutlineInfo outline={single} mmPerPx={drawing.mm_per_px} />}
+              {combined && (
+                <>
+                  <SizeInfo
+                    points={selected.flatMap((outline) => outline.points)}
+                    mmPerPx={drawing.mm_per_px}
+                  />
+                  <p className="hint">{t("editor.selection.combined")}</p>
+                </>
+              )}
               {selected.length > 1 && usable.length < selected.length && (
                 <p className="warn">{t("editor.selection.someUnusable")}</p>
               )}
@@ -423,11 +452,16 @@ function Editor({ initial, image }: { initial: Drawing; image: HTMLImageElement 
                   disabled={locked || !canMake}
                   onClick={() => void makeCutters()}
                 >
-                  {t("editor.selection.make", { count: selected.length })}
+                  {t("editor.selection.make", { count: selectedShapes.length })}
                 </button>
               )}
               {selected.length > 0 && (
                 <div className="row">
+                  {combined && clicked && selection.includes(clicked) && (
+                    <button disabled={locked} onClick={() => setSelection([clicked])}>
+                      {t("editor.selection.onlyThis")}
+                    </button>
+                  )}
                   {single && !single.closed && (
                     <button
                       disabled={locked || !canClose(single)}
@@ -496,19 +530,25 @@ function Editor({ initial, image }: { initial: Drawing; image: HTMLImageElement 
   );
 }
 
+function SizeInfo({ points, mmPerPx }: { points: Point[]; mmPerPx: number | null }) {
+  const { t } = useTranslation();
+  if (mmPerPx === null) return null;
+  const { width, height } = size(points);
+  return (
+    <p className="size">
+      {t("common.sizeMm", {
+        width: formatMm(width * mmPerPx),
+        height: formatMm(height * mmPerPx),
+      })}
+    </p>
+  );
+}
+
 function OutlineInfo({ outline, mmPerPx }: { outline: Outline; mmPerPx: number | null }) {
   const { t } = useTranslation();
-  const { width, height } = size(outline.points);
   return (
     <>
-      {mmPerPx !== null && (
-        <p className="size">
-          {t("common.sizeMm", {
-            width: formatMm(width * mmPerPx),
-            height: formatMm(height * mmPerPx),
-          })}
-        </p>
-      )}
+      <SizeInfo points={outline.points} mmPerPx={mmPerPx} />
       {!outline.closed ? (
         <p className="hint">{t("editor.outline.open")}</p>
       ) : selfCrossings(outline).length ? (

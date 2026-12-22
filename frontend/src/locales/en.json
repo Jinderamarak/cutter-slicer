@@ -71,7 +71,7 @@
     "tool": {
       "select": {
         "label": "Select and edit",
-        "hint": "Click an outline to select it, then drag its points. Drag a small dot between points to add one. Shift-click selects several; on a touch screen, just tap them."
+        "hint": "Click an outline to select it with all lines that touch it. Alt-click selects only that line, so that you can drag its points, or drag a small dot between them to add one. Shift-click selects several; on a touch screen, just tap them."
       },
       "freehand": {
         "label": "Draw freehand",
@@ -114,6 +114,8 @@
       "count_one": "{{count}} outline",
       "count_other": "{{count}} outlines",
       "someUnusable": "Closed outlines that cross themselves can't become cutters.",
+      "combined": "These lines touch, so they become one cutter. Its outer edge follows the drawing, and the blades inside are centred on their lines.",
+      "onlyThis": "Only this line",
       "make_one": "Make cutter",
       "make_other": "Make {{count}} cutters",
       "close": "Close",

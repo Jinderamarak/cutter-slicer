@@ -9,7 +9,7 @@ from samples import Sheet
 from shapely import LineString, Polygon
 
 from cutter_slicer.detection import detect
-from cutter_slicer.geometry import PARAMETERS, CutterError, Parameters, generate
+from cutter_slicer.geometry import PARAMETERS, CutterError, Line, Parameters, generate
 
 DEFAULTS = Parameters.with_overrides({})
 SQUARE = [(100, 100), (500, 100), (500, 500), (100, 500)]
@@ -22,7 +22,7 @@ def mesh(model) -> trimesh.Trimesh:
 
 
 def make(points, scale=0.1, **overrides):
-    return generate(points, scale, Parameters.with_overrides(overrides))
+    return generate([Line(points, True)], scale, Parameters.with_overrides(overrides))
 
 
 def hole_at(solid: trimesh.Trimesh, height: float):
@@ -204,7 +204,7 @@ def test_from_photo_to_cutter():
 
 
 def knife(points, scale=0.1, **overrides):
-    return generate(points, scale, Parameters.with_overrides(overrides), closed=False)
+    return generate([Line(points, False)], scale, Parameters.with_overrides(overrides))
 
 
 def spiral(pitch, turns=3):
@@ -278,3 +278,138 @@ def test_wobbly_lines_always_give_a_solid():
         solid = mesh(knife(points, scale=random.uniform(0.03, 0.4), blade_thickness=thickness))
         assert solid.is_watertight
         assert solid.bounds[0][2] == 0
+
+
+# --- Lines that touch --------------------------------------------------------------------------
+
+
+def combined(*lines, scale=0.1, **overrides):
+    lines = [Line(points, closed) for points, closed in lines]
+    return generate(lines, scale, Parameters.with_overrides(overrides))
+
+
+def circle(x, y, radius):
+    angles = np.linspace(0, 2 * np.pi, 72, endpoint=False)
+    points = np.column_stack([x + radius * np.cos(angles), y + radius * np.sin(angles)])
+    return points, True
+
+
+def wheel(directions=(0, 120, 240), hub=100, rim=300):
+    """Two circles, and a spoke in each direction"""
+    spokes = [
+        ([(r * math.cos(a), r * math.sin(a)) for r in (hub, rim)], False)
+        for a in np.radians(directions)
+    ]
+    return [circle(0, 0, rim), circle(0, 0, hub), *spokes]
+
+
+def blade_of(model):
+    section = mesh(model).section(plane_origin=[0, 0, 10], plane_normal=[0, 0, 1])
+    loops = sorted((Polygon(loop[:, :2]) for loop in section.discrete), key=lambda p: -p.area)
+    return Polygon(loops[0].exterior, [loop.exterior for loop in loops[1:]])
+
+
+def test_a_wheel_is_one_cutter():
+    model = combined(*wheel())
+    assert (model.width_mm, model.height_mm) == pytest.approx((60, 60), abs=0.1)
+    assert model.warnings == []
+    solid = mesh(model)
+    assert solid.is_watertight
+    assert solid.extents == pytest.approx([70, 70, 15], abs=0.1)
+    blade = blade_of(model)
+    assert len(blade.interiors) == 4
+    # The outer blade is outside of its line, and the others are centred
+    along = blade.intersection(LineString([(-40, 0), (0, 0)]).buffer(0.001)).bounds
+    assert along[0] == pytest.approx(-31.2, abs=0.02)
+    openings = sorted((Polygon(hole) for hole in blade.interiors), key=lambda p: p.area)
+    assert openings[0].bounds == pytest.approx((-9.4, -9.4, 9.4, 9.4), abs=0.02)
+    whole = Polygon(blade.exterior).area - blade.area - sum(p.area for p in openings)
+    assert whole == pytest.approx(0, abs=0.01)
+
+
+def test_a_wheel_is_mirrored():
+    # One spoke, pointing right in the drawing
+    blade = blade_of(combined(*wheel([0])))
+    assert blade.covers(LineString([(-29, 0), (-11, 0)]).buffer(0.55))
+    assert not blade.intersects(LineString([(11, 0), (29, 0)]))
+
+
+def test_a_circle_with_a_tail():
+    model = combined(circle(0, 0, 200), ([(200, 0), (500, 0)], False))
+    assert model.width_mm == pytest.approx(70, abs=0.1)
+    assert model.warnings == []
+    blade = blade_of(model)
+    (opening,) = blade.interiors
+    assert Polygon(opening).area == pytest.approx(math.pi * 20**2, rel=0.01)
+    assert blade.covers(LineString([(-14, 0), (-34, 0)]).buffer(0.55))
+
+
+def test_two_shapes_joined_by_a_line():
+    model = combined(circle(0, 0, 150), circle(500, 0, 150), ([(150, 0), (350, 0)], False))
+    assert mesh(model).is_watertight
+    assert len(blade_of(model).interiors) == 2
+
+
+def test_overlapping_shapes_are_cut_apart_inside():
+    model = combined(circle(0, 0, 200), circle(200, 0, 200))
+    assert mesh(model).is_watertight
+    assert model.width_mm == pytest.approx(60, abs=0.1)
+    assert len(blade_of(model).interiors) == 3
+
+
+def test_open_lines_can_enclose_a_shape():
+    left = ([(200, 0), (0, 0), (0, 400), (200, 400)], False)
+    right = ([(200, 0), (400, 0), (400, 400), (200, 400)], False)
+    model = combined(left, right)
+    assert model.warnings == []
+    (opening,) = blade_of(model).interiors
+    assert Polygon(opening).bounds == pytest.approx((-20, -20, 20, 20), abs=0.01)
+
+
+def test_open_lines_that_enclose_nothing():
+    model = combined(([(0, 0), (400, 0)], False), ([(200, 0), (200, 300)], False))
+    assert mesh(model).is_watertight
+    assert model.warnings == []
+    assert not blade_of(model).interiors
+
+
+def test_walls_that_are_too_close():
+    assert warned(combined(*wheel([0, 5])), "apart")
+    assert warned(combined(*wheel([0], hub=290)), "apart")
+
+
+def test_lines_that_dont_touch_are_refused():
+    with pytest.raises(CutterError, match="No solid model"):
+        combined(circle(0, 0, 100), circle(500, 0, 100))
+
+
+def test_a_bad_line_among_others():
+    with pytest.raises(CutterError, match="crosses"):
+        combined(circle(0, 0, 100), ([(0, 0), (90, 90), (90, 0), (0, 90)], True))
+    with pytest.raises(CutterError, match="no length"):
+        combined(circle(0, 0, 100), ([(100, 0), (100, 0)], False))
+
+
+def test_random_wheels_always_give_a_solid():
+    random = np.random.default_rng(6)
+    for _ in range(60):
+        directions = random.uniform(0, 360, random.integers(1, 9))
+        lines = [
+            (np.asarray(points) + random.normal(0, 1, np.shape(points)), closed)
+            for points, closed in wheel(directions, hub=random.uniform(40, 250))
+        ]
+        scale, thickness = random.uniform(0.05, 0.4), random.uniform(0.6, 3)
+        assert mesh(combined(*lines, scale=scale, blade_thickness=thickness)).is_watertight
+
+
+def test_from_a_drawn_wheel_to_one_cutter():
+    sheet = Sheet().circle(800, 600, 400).circle(800, 600, 130)
+    for angle in np.radians([90, 200, 330]):
+        ends = [(800 + r * math.cos(angle), 600 + r * math.sin(angle)) for r in (130, 400)]
+        sheet.line(*ends)
+    paths = detect(sheet.photo())
+    assert len(paths) == 5
+    model = combined(*((path.points, path.closed) for path in paths))
+    assert (model.width_mm, model.height_mm) == pytest.approx((80, 80), abs=0.4)
+    assert model.warnings == []
+    assert len(blade_of(model).interiors) == 4

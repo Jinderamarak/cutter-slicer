@@ -21,7 +21,7 @@ Detection finds any drawn line and turns it into **one** path along the centre o
 
 After joining, a path whose ends meet is **closed**. Every other path is **open**.
 
-A shape whose outline touches another line, such as a circle with a tail, must still yield the closed loop. The tail becomes a separate open outline.
+A shape whose outline touches another line, such as a circle with a tail, must still yield the closed loop. The tail becomes a separate open outline, though both are selected together and become one cutter by default.
 
 If nothing is found, the user still gets the editor with the image, and can draw by hand.
 
@@ -35,13 +35,15 @@ The image is the background, with outlines drawn on top.
 |---|---|
 | Pan and zoom | Mouse and touch |
 | Background | Show, hide or fade the image |
-| Select | One or more outlines |
+| Select | An outline with all lines that touch it, only one line, or several of these |
 | Edit points | Move, add and delete points |
 | Close | Join the two ends of an open outline with a straight line |
 | Join | Connect the ends of two open outlines |
 | Draw | Freehand or point by point; finishing near the start closes the outline |
 | Delete | Remove selected outlines |
 | Undo / redo | For all edits in the current session |
+
+Lines that touch [become one cutter](cutter-geometry.md#lines-that-touch), so a click selects all of them. Alt-click, or **Only this line** after a click, selects a single one, to edit its points or to make a cutter from it alone. Cutters are made from what is selected: lines that touch in the drawing, but only through one that isn't selected, become separate cutters.
 
 Closed and open outlines differ in colour **and** line style. Both can be made into cutters. For an open outline, the editor explains that it gives a knife along the line, and offers **Close** for cutting out a shape instead.
 

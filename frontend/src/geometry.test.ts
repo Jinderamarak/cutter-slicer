@@ -3,6 +3,7 @@ import type { Outline } from "./api";
 import {
   canClose,
   closeOutline,
+  connectedShapes,
   distanceToOutline,
   drawnOutline,
   farthestPoints,
@@ -105,4 +106,38 @@ test("simplify keeps corners and drops the rest", () => {
 
 test("size", () => {
   expect(size([[2, 3], [12, 5], [4, 30]])).toEqual({ width: 10, height: 27 });
+});
+
+describe("connectedShapes", () => {
+  const square = (at: number, side: number, id: string) =>
+    outline([[at, at], [at + side, at], [at + side, at + side], [at, at + side]], true, id);
+  const shapes = (...outlines: Outline[]) =>
+    connectedShapes(outlines, 2).map((shape) => shape.map(({ id }) => id).join(""));
+
+  test("lines between two shapes connect all of them", () => {
+    const spoke = outline([[1, 50], [39, 50]], false, "c");
+    const other = outline([[61, 50], [101, 50]], false, "d");
+    expect(shapes(square(0, 100, "a"), square(40, 20, "b"), spoke, other)).toEqual(["abcd"]);
+  });
+  test("an end that is too far away doesn't", () => {
+    expect(shapes(square(0, 100, "a"), outline([[3, 50], [50, 50]], false, "b"))).toEqual(["a", "b"]);
+  });
+  test("crossing outlines", () => {
+    expect(shapes(square(0, 100, "a"), square(50, 100, "b"))).toEqual(["ab"]);
+    const cross = outline([[-50, 50], [150, 50]], false, "b");
+    expect(shapes(square(0, 100, "a"), cross)).toEqual(["ab"]);
+  });
+  test("closed shapes that are nested or only close to each other stay apart", () => {
+    expect(shapes(square(0, 100, "a"), square(1, 98, "b"), square(101, 50, "c"))).toEqual([
+      "a",
+      "b",
+      "c",
+    ]);
+  });
+  test("the order doesn't matter for what is connected", () => {
+    const lines = [[0, 10], [30, 40], [10, 20], [20, 30]].map(([from, to], i) =>
+      outline([[from!, 0], [to!, 0]], false, "abcd"[i]),
+    );
+    expect(shapes(...lines, square(500, 10, "e"))).toEqual(["abcd", "e"]);
+  });
 });

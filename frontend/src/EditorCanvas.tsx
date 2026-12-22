@@ -37,6 +37,8 @@ interface Props {
   /** 0 hides the image */
   imageOpacity: number;
   outlines: Outline[];
+  /** The outlines in groups that touch, which a click selects together */
+  shapes: Outline[][];
   selection: string[];
   selectedPoint: SelectedPoint | null;
   tool: Tool;
@@ -46,7 +48,8 @@ interface Props {
   calibration: Point[];
   /** Whether a click with the "calibrate" tool picks a line or places a point */
   calibrateBy: CalibrateBy;
-  onSelect(selection: string[], point: SelectedPoint | null): void;
+  /** With the outline that was clicked, if there is one */
+  onSelect(selection: string[], point: SelectedPoint | null, clicked?: string): void;
   onChange(outline: Outline): void;
   onDrawn(outline: Outline): void;
   onPlaced(points: Point[]): void;
@@ -413,13 +416,16 @@ export function EditorCanvas(props: Props) {
       const hit = outlineAt(at, reach(event))?.id ?? null;
       const toggle =
         event.shiftKey || event.ctrlKey || event.metaKey || event.pointerType === "touch";
-      if (hit === null) props.onSelect(toggle && event.pointerType !== "touch" ? selection : [], null);
-      else if (!toggle) props.onSelect([hit], null);
-      else
-        props.onSelect(
-          selection.includes(hit) ? selection.filter((id) => id !== hit) : [...selection, hit],
-          null,
-        );
+      if (hit === null) {
+        props.onSelect(toggle && event.pointerType !== "touch" ? selection : [], null);
+        return;
+      }
+      const shape = props.shapes.find((outlines) => outlines.some(({ id }) => id === hit));
+      const ids = event.altKey || !shape ? [hit] : shape.map(({ id }) => id);
+      const others = selection.filter((id) => !ids.includes(id));
+      if (!toggle) props.onSelect(ids, null, hit);
+      else if (selection.includes(hit)) props.onSelect(others, null);
+      else props.onSelect([...others, ...ids], null, hit);
     }
   }
 

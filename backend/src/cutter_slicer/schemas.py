@@ -1,7 +1,14 @@
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    model_validator,
+)
 
 from .messages import Message
 
@@ -48,6 +55,8 @@ class DrawingSummary(BaseModel):
 class Drawing(DrawingSummary):
     calibration: Calibration | None
     outlines: list[Outline]
+    # In px. Lines whose ends are this close to another one are taken as touching it.
+    join_distance: float
     # Goes up whenever the outlines change. Sent back when saving them.
     outlines_version: int
 
@@ -118,19 +127,29 @@ class Cutter(BaseModel):
     updated: datetime
 
 
+def _unique(ids: list[str]) -> list[str]:
+    if len(set(ids)) != len(ids):
+        raise ValueError("Outline ids must be unique")
+    return ids
+
+
+# Several outlines become one cutter
+OutlineIds = Annotated[list[str], Field(min_length=1, max_length=5000), AfterValidator(_unique)]
+
+
 class PreviewRequest(BaseModel):
-    """From an outline of a drawing, or from an existing cutter."""
+    """From outlines of a drawing, or from an existing cutter."""
 
     drawing_id: str | None = None
-    outline_id: str | None = None
+    outline_ids: OutlineIds | None = None
     cutter_id: str | None = None
     parameters: ParameterOverrides = ParameterOverrides()
 
     @model_validator(mode="after")
     def check_source(self) -> "PreviewRequest":
-        given = (self.drawing_id is not None, self.outline_id is not None)
+        given = (self.drawing_id is not None, self.outline_ids is not None)
         if given != ((self.cutter_id is None,) * 2):
-            raise ValueError("Give either drawing_id and outline_id, or cutter_id")
+            raise ValueError("Give either drawing_id and outline_ids, or cutter_id")
         return self
 
 
@@ -143,7 +162,7 @@ class Preview(BaseModel):
 
 class CreateCutterRequest(BaseModel):
     drawing_id: str
-    outline_id: str
+    outline_ids: OutlineIds
     name: Name
     parameters: ParameterOverrides = ParameterOverrides()
 

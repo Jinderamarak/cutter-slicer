@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from cutter_slicer import geometry
-from cutter_slicer.geometry import Parameters
+from cutter_slicer.geometry import Line, Parameters
 from cutter_slicer.slicer import (
     Estimates,
     Slicer,
@@ -36,7 +36,7 @@ def changed(**settings):
 
 def square(side):
     points = [(0, 0), (side, 0), (side, side), (0, side)]
-    return geometry.generate(points, 1, Parameters.with_overrides({})).stl
+    return geometry.generate([Line(points, closed=True)], 1, Parameters.with_overrides({})).stl
 
 
 # --- Profiles ---

@@ -522,8 +522,8 @@ export interface components {
         CreateCutterRequest: {
             /** Drawing Id */
             drawing_id: string;
-            /** Outline Id */
-            outline_id: string;
+            /** Outline Ids */
+            outline_ids: string[];
             /** Name */
             name: string;
             /** @default {} */
@@ -594,6 +594,8 @@ export interface components {
             calibration: components["schemas"]["Calibration"] | null;
             /** Outlines */
             outlines: components["schemas"]["Outline"][];
+            /** Join Distance */
+            join_distance: number;
             /** Outlines Version */
             outlines_version: number;
         };
@@ -715,13 +717,13 @@ export interface components {
         };
         /**
          * PreviewRequest
-         * @description From an outline of a drawing, or from an existing cutter.
+         * @description From outlines of a drawing, or from an existing cutter.
          */
         PreviewRequest: {
             /** Drawing Id */
             drawing_id?: string | null;
-            /** Outline Id */
-            outline_id?: string | null;
+            /** Outline Ids */
+            outline_ids?: string[] | null;
             /** Cutter Id */
             cutter_id?: string | null;
             /** @default {} */

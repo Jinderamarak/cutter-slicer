@@ -35,7 +35,7 @@ Detection and slicing run in background jobs inside the backend, outside the req
 |---|---|
 | **Drawing** | id, name, image file (optional), source (`upload` / `scan`), width and height in px, `mm_per_px` (empty until calibrated), calibration points and distance, created, updated |
 | **Outline** | id, drawing, points in image px, closed, origin (`detected` / `drawn`), edited |
-| **Cutter** | id, name, drawing, outline snapshot in px and whether it is closed, `mm_per_px` snapshot, parameter overrides, created, updated. Generated: STL file and hash, thumbnail, size of the cut, warnings, generation error |
+| **Cutter** | id, name, drawing, snapshot of its lines in px and whether each is closed, `mm_per_px` snapshot, parameter overrides, created, updated. Generated: STL file and hash, thumbnail, size of the cut, warnings, generation error |
 | **Profile** | id, name, default flag, current revision |
 | **Profile revision** | id, profile, number, config, PrusaSlicer version, bed shape, created |
 | **Slice** | id, cutter, STL hash, profile revision, PrusaSlicer version, state (`slicing` / `done` / `failed`), G-code file, estimated time and filament, error, created |
@@ -43,7 +43,7 @@ Detection and slicing run in background jobs inside the backend, outside the req
 
 **The vector outlines are the source; 3D models are generated from them.** An STL can be rebuilt at any time and is never edited or treated as the original.
 
-- A cutter keeps its own copy of the vector outline and scale, so editing the drawing later doesn't change it.
+- A cutter keeps its own copy of the vector outlines and scale, so editing the drawing later doesn't change it.
 - A cutter stores only the parameters the user changed. All others follow the [defaults in code](cutter-geometry.md#parameters).
 - A model is regenerated when its cutter's parameters change. After a change to the defaults or the generator, outdated models are regenerated the next time they are needed. If that fails, the cutter stays in the library and shows the error.
 - Existing slices and prints keep the G-code they were made with. A regenerated model with a different STL hash is sliced again.
@@ -71,8 +71,8 @@ All under `/api`. FastAPI's generated OpenAPI schema is the detailed reference, 
 | `PUT /drawings/{id}/outlines` | Save the full set of edited outlines. Refused if they were changed elsewhere since they were loaded, or while detection runs |
 | `PUT /drawings/{id}/calibration` | Set the scale |
 | `GET /cutters/defaults` | Default parameters and allowed ranges |
-| `POST /cutters/preview` | Generate a model without saving it, from a drawing's outline or an existing cutter |
-| `GET, POST /cutters` | List; create from an outline of a drawing |
+| `POST /cutters/preview` | Generate a model without saving it, from outlines of a drawing or an existing cutter |
+| `GET, POST /cutters` | List; create one from an outline of a drawing, or from several that touch |
 | `GET, PATCH, DELETE /cutters/{id}` | Read; rename, or change or reset parameters and regenerate the model; delete |
 | `GET /cutters/{id}/model.stl` | Download the model, regenerated first if outdated |
 | `GET /cutters/{id}/thumbnail` | Library picture: the cutter from above, as used |

@@ -18,8 +18,8 @@ export function App() {
   const [section, id, action] = path.split("/");
 
   if (section === "drawings" && id && action === "cutters") {
-    const outlines = new URLSearchParams(query).get("outlines")?.split(",") ?? [];
-    return <NewCuttersPage key={hash} drawingId={id} outlineIds={outlines} />;
+    const shapes = new URLSearchParams(query).getAll("outlines").map((ids) => ids.split(","));
+    return <NewCuttersPage key={hash} drawingId={id} shapes={shapes} />;
   }
   if (section === "drawings" && id) return <EditorPage key={id} id={id} />;
   if (section === "cutters" && id) return <CutterPage key={id} id={id} />;

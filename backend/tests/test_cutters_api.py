@@ -1,5 +1,6 @@
 import base64
 import io
+import json
 
 import pytest
 import trimesh
@@ -42,8 +43,9 @@ def set_scale(client, drawing_id, mm_per_px):
     assert client.put(f"/api/drawings/{drawing_id}/calibration", json=body).status_code == 200
 
 
-def create(client, drawing_id, outline_id="square", **changes):
-    body = {"drawing_id": drawing_id, "outline_id": outline_id, "name": "Box"} | changes
+def create(client, drawing_id, *outline_ids, **changes):
+    ids = outline_ids or ["square"]
+    body = {"drawing_id": drawing_id, "outline_ids": ids, "name": "Box"} | changes
     return client.post("/api/cutters", json=body)
 
 
@@ -91,7 +93,7 @@ def test_create_and_download(client, drawing):
     ],
 )
 def test_what_cant_become_a_cutter(client, tmp_path, drawing, outline_id, parameters, message):
-    source = {"drawing_id": drawing, "outline_id": outline_id, "parameters": parameters}
+    source = {"drawing_id": drawing, "outline_ids": [outline_id], "parameters": parameters}
     for response in (
         client.post("/api/cutters/preview", json=source),
         create(client, drawing, outline_id, parameters=parameters),
@@ -113,6 +115,9 @@ def test_a_scale_is_needed(client):
 def test_missing_things(client, drawing):
     assert create(client, "nope").status_code == 404
     assert create(client, drawing, "nope").status_code == 404
+    assert create(client, drawing, "square", "nope").status_code == 404
+    assert create(client, drawing, "square", "square").status_code == 422
+    assert create(client, drawing, outline_ids=[]).status_code == 422
     assert client.get("/api/cutters/nope").status_code == 404
     assert client.get("/api/cutters/nope/model.stl").status_code == 404
     assert client.delete("/api/cutters/nope").status_code == 404
@@ -121,7 +126,7 @@ def test_missing_things(client, drawing):
 
 
 def test_preview_saves_nothing(client, drawing):
-    body = {"drawing_id": drawing, "outline_id": "square", "parameters": {"flange_width": 8}}
+    body = {"drawing_id": drawing, "outline_ids": ["square"], "parameters": {"flange_width": 8}}
     preview = client.post("/api/cutters/preview", json=body).json()
     assert extents(base64.b64decode(preview["stl"])) == pytest.approx([56, 56, 15], abs=0.01)
     assert client.get("/api/cutters").json() == []
@@ -166,7 +171,7 @@ def test_a_cutter_keeps_its_own_outline_and_scale(client, drawing):
 
 
 def test_an_open_line_becomes_a_knife(client, tmp_path, drawing):
-    body = {"drawing_id": drawing, "outline_id": "open"}
+    body = {"drawing_id": drawing, "outline_ids": ["open"]}
     preview = client.post("/api/cutters/preview", json=body).json()
     # Half the flange on each side of the 40 mm line
     assert extents(base64.b64decode(preview["stl"])) == pytest.approx([45, 45, 15], abs=0.01)
@@ -181,6 +186,34 @@ def test_an_open_line_becomes_a_knife(client, tmp_path, drawing):
     changes = {"parameters": {"flange_width": 8}}
     client.patch(f"/api/cutters/{cutter['id']}", json=changes)
     assert extents(stl(client, cutter["id"])) == pytest.approx([48, 48, 15], abs=0.01)
+
+
+def test_lines_that_almost_touch_become_one_cutter(client, tmp_path, drawing):
+    current = client.get(f"/api/drawings/{drawing}").json()
+    gap = 0.9 * current["join_distance"]
+    lines = [
+        outline("rim", [[100, 100], [500, 100], [500, 500], [100, 500]]),
+        outline("bar", [[100 + gap, 300], [500 - gap, 300]], closed=False),
+    ]
+    save(client, current, lines)
+    body = {"drawing_id": drawing, "outline_ids": ["rim", "bar"]}
+    preview = client.post("/api/cutters/preview", json=body).json()
+
+    cutter = create(client, drawing, "rim", "bar").json()
+    assert (cutter["width_mm"], cutter["height_mm"]) == pytest.approx((40, 40))
+    assert cutter["warnings"] == []
+    before = stl(client, cutter["id"])
+    assert before == base64.b64decode(preview["stl"])
+    # The bar reaches the walls, so it cuts the opening in two
+    section = trimesh.load_mesh(io.BytesIO(before), file_type="stl").section(
+        plane_origin=[0, 0, 10], plane_normal=[0, 0, 1]
+    )
+    assert len(section.discrete) == 3
+
+    # It has its own copy of all lines
+    save(client, client.get(f"/api/drawings/{drawing}").json(), [])
+    (tmp_path / "cutters" / cutter["id"] / "model.stl").unlink()
+    assert stl(client, cutter["id"]) == before
 
 
 def test_deleting(client, tmp_path, drawing):
@@ -253,3 +286,25 @@ def test_cutters_from_before_open_lines_stay_closed(tmp_path, monkeypatch):
             )
     with TestClient(create_app(Settings(data_dir=tmp_path))) as client:
         assert extents(stl(client, "old")) == pytest.approx([50, 50, 15], abs=0.01)
+
+
+def test_cutters_from_before_several_lines_stay_the_same(tmp_path, client, drawing, monkeypatch):
+    from cutter_slicer import db
+
+    expected = {
+        name: create(client, drawing, name).json()["stl_hash"] for name in ("square", "open")
+    }
+    old = tmp_path / "old"
+    with monkeypatch.context() as patch:
+        patch.setattr(db, "MIGRATIONS", db.MIGRATIONS[:5])
+        with db.Database(old / "app.db").connect() as con:
+            for shape in OUTLINES[:2]:
+                con.execute(
+                    "INSERT INTO cutters (id, name, points, closed, mm_per_px, parameters, created,"
+                    " updated) VALUES (?, 'Old', ?, ?, 0.1, '{}', '2026-01-01T00:00:00Z',"
+                    " '2026-01-01T00:00:00Z')",
+                    (shape["id"], json.dumps(shape["points"]), shape["closed"]),
+                )
+    with TestClient(create_app(Settings(data_dir=old))) as upgraded:
+        for name, stl_hash in expected.items():
+            assert upgraded.get(f"/api/cutters/{name}").json()["stl_hash"] == stl_hash

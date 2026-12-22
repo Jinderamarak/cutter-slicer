@@ -1,8 +1,9 @@
-"""Turns an outline into a cutter. See docs/cutter-geometry.md."""
+"""Turns outlines into a cutter. See docs/cutter-geometry.md."""
 
 import io
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass
+from typing import NamedTuple
 
 import numpy as np
 import shapely
@@ -10,6 +11,7 @@ import trimesh
 from manifold3d import CrossSection, Manifold
 from PIL import Image, ImageDraw
 from shapely import LineString, MultiPolygon, Polygon
+from shapely.geometry.base import BaseGeometry
 
 from .messages import Message, UserError, message
 
@@ -73,27 +75,36 @@ class CutterError(UserError):
     """No model can be made."""
 
 
+class Line(NamedTuple):
+    points: Sequence[tuple[float, float]]
+    closed: bool
+
+
 @dataclass
 class Model:
     stl: bytes
     thumbnail: bytes
-    width_mm: float  # of the outline, as in the drawing
+    width_mm: float  # of the lines, as in the drawing
     height_mm: float
     warnings: list[Message]
 
 
-def generate(
-    points: Sequence[tuple[float, float]],
-    mm_per_px: float,
-    parameters: Parameters,
-    closed: bool = True,
-) -> Model:
-    """A closed outline gives a cutter around the shape, an open one a knife along the line."""
+def generate(lines: Sequence[Line], mm_per_px: float, parameters: Parameters) -> Model:
+    """A closed outline gives a cutter around the shape, an open one a knife along the line.
+
+    Several lines give one cutter around everything they enclose, with knives along the rest.
+    """
     parameters.check()
     # Image Y points down, so negating it gives the drawing as seen. Negating X mirrors it,
     # because the cutter is turned over before use.
-    drawn = -np.asarray(points, float) * mm_per_px
-    if closed:
+    drawings = [-np.asarray(line.points, float) * mm_per_px for line in lines]
+    drawn = drawings[0]
+    if len(lines) > 1:
+        outline = _network(drawings, [line.closed for line in lines])
+        blade = _walls(outline, parameters.blade_thickness)
+        flange = _walls(outline, parameters.flange_width)
+        warnings = _line_warnings(blade, parameters.blade_thickness)
+    elif lines[0].closed:
         outline = _piece(drawn)
         blade_outer = _grow(outline, parameters.blade_thickness)
         blade = _ring(blade_outer, outline)
@@ -120,12 +131,7 @@ def generate(
 
 def _piece(drawn: np.ndarray) -> Polygon:
     """The piece that will be cut, centred on the origin."""
-    if len(drawn) < 3:
-        raise CutterError("outlineTooFewPoints")
-    piece = Polygon(drawn)
-    if not piece.is_valid or piece.area < GRID:
-        raise CutterError("outlineCrosses")
-    piece = shapely.set_precision(_centred(piece), GRID)
+    piece = shapely.set_precision(_centred(_polygon(drawn)), GRID)
     if not isinstance(piece, Polygon) or piece.is_empty:
         raise CutterError("outlineTooThin")
     return Polygon(piece.exterior)
@@ -133,21 +139,54 @@ def _piece(drawn: np.ndarray) -> Polygon:
 
 def _line(drawn: np.ndarray) -> LineString:
     """The line that will be cut, centred on the origin. It may cross itself."""
+    return _centred(_line_string(drawn))
+
+
+def _network(drawings: list[np.ndarray], closed: list[bool]) -> BaseGeometry:
+    """All lines together, split where they meet and centred on the origin."""
+    shapes = [
+        _polygon(drawn).exterior if is_closed else _line_string(drawn)
+        for drawn, is_closed in zip(drawings, closed, strict=True)
+    ]
+    return shapely.union_all(_centred(shapely.GeometryCollection(shapes)).geoms, grid_size=GRID)
+
+
+def _polygon(drawn: np.ndarray) -> Polygon:
+    if len(drawn) < 3:
+        raise CutterError("outlineTooFewPoints")
+    polygon = Polygon(drawn)
+    if not polygon.is_valid or polygon.area < GRID:
+        raise CutterError("outlineCrosses")
+    return polygon
+
+
+def _line_string(drawn: np.ndarray) -> LineString:
     if len(drawn) < 2 or (line := LineString(drawn)).length < GRID:
         raise CutterError("lineTooShort")
-    return _centred(line)
+    return line
 
 
-def _centred[Shape: (Polygon, LineString)](shape: Shape) -> Shape:
+def _walls(network: BaseGeometry, thickness: float) -> Polygon | MultiPolygon:
+    """Outside of everything the lines enclose, so that it's cut to size, and centred on the
+    other lines."""
+    piece = shapely.union_all(shapely.polygonize([network]).geoms)
+    edge = shapely.MultiLineString([part.exterior for part in _polygons(piece)])
+    others = network.difference(edge)
+    return shapely.union_all(
+        [_ring(_grow(piece, thickness), piece), _grow(others, thickness / 2)], grid_size=GRID
+    )
+
+
+def _centred[Shape: BaseGeometry](shape: Shape) -> Shape:
     left, bottom, right, top = shape.bounds
     return shapely.transform(shape, lambda p: p - [(left + right) / 2, (bottom + top) / 2])
 
 
-def _grow(outline: Polygon | LineString, distance: float) -> Polygon:
+def _grow(outline: BaseGeometry, distance: float) -> Polygon | MultiPolygon:
     return shapely.set_precision(outline.buffer(distance, quad_segs=ARC_SEGMENTS), GRID)
 
 
-def _ring(outer: Polygon, piece: Polygon) -> Polygon | MultiPolygon:
+def _ring(outer: Polygon | MultiPolygon, piece: Polygon | MultiPolygon) -> Polygon | MultiPolygon:
     return outer.difference(piece)
 
 
@@ -195,7 +234,7 @@ def _piece_warnings(piece: Polygon, blade_outer: Polygon, blade: float) -> list[
     return warnings
 
 
-def _line_warnings(blade: Polygon, thickness: float) -> list[Message]:
+def _line_warnings(blade: Polygon | MultiPolygon, thickness: float) -> list[Message]:
     merged = blade.buffer(-thickness / 2 - ROUNDING)
     radius = MIN_PART_WIDTH / 2
     gaps = blade.buffer(radius).buffer(-radius - ROUNDING).difference(blade)

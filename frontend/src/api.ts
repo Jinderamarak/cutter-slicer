@@ -20,11 +20,11 @@ export type Status = Schemas["Status"];
 export type ParameterOverrides = Cutter["parameters"];
 type ChangedParameters = Partial<ParameterOverrides>;
 
-export type PreviewSource = { drawing_id: string; outline_id: string } | { cutter_id: string };
+export type PreviewSource = { drawing_id: string; outline_ids: string[] } | { cutter_id: string };
 
 interface NewCutter {
   drawing_id: string;
-  outline_id: string;
+  outline_ids: string[];
   name: string;
   parameters: ChangedParameters;
 }

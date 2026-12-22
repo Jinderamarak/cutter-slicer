@@ -1,6 +1,6 @@
 # Cutter geometry
 
-One valid outline plus a scale and parameters gives one watertight solid. A closed outline gives a cutter around the shape, and an open one gives a knife that cuts along the line.
+One valid outline, or several that touch, plus a scale and parameters gives one watertight solid. A closed outline gives a cutter around the shape, an open one gives a knife that cuts along the line, and [lines that touch](#lines-that-touch) are combined.
 
 ## Closed outline
 
@@ -46,7 +46,17 @@ One valid outline plus a scale and parameters gives one watertight solid. A clos
 - The ends are rounded, so the cut is half a blade thickness longer than the line at each end.
 - The line may cross or touch itself. The walls join there.
 
-Both kinds print with the flange on the bed and the blade pointing up, without supports.
+## Lines that touch
+
+Outlines that touch become one cutter, such as a wheel made of two circles and some spokes.
+
+- Everything the lines enclose together is one piece. **Its outer edge is cut like a closed outline**, with the blade outside of the line, so the piece has the size of the drawing.
+- **All other lines are cut like open outlines**, with the blade and flange centred on them. That goes for lines inside the piece, closed ones too, and for lines that stick out of it. Parts next to an inner line are therefore half a blade thickness smaller there.
+- If the lines enclose nothing, all of them are centred.
+
+Two outlines touch if they cross, or if an end of an open one is within 0.5% of the image diagonal of the other, about 1.8 mm on a scanned A4 page. Such an end is extended to the other line, and the cutter keeps the extended line.
+
+All kinds print with the flange on the bed and the blade pointing up, without supports.
 
 ## Mirroring
 
@@ -73,7 +83,7 @@ Defaults, allowed ranges and warning limits are constants in one place in the ba
 
 1. Convert the outline from pixels to mm and flip the image's Y axis.
 2. Mirror it.
-3. Closed: offset it outward by the blade thickness and subtract the original. Open: offset the line by half the blade thickness to both sides. This is the blade.
+3. Closed: offset it outward by the blade thickness and subtract the original. Open: offset the line by half the blade thickness to both sides. Several lines: split them where they meet, treat the union of the areas they enclose as closed and the remaining lines as open, and join the results. This is the blade.
 4. Do the same with the flange width: the flange.
 5. Extrude both from the bed, to total height and flange height, and join them.
 6. Centre the model on the origin and place it on Z = 0.
@@ -84,12 +94,12 @@ Defaults, allowed ranges and warning limits are constants in one place in the ba
 - A closed outline crosses itself, or an open one has no length.
 - The drawing has no scale.
 - A parameter is out of range.
-- The result isn't a single watertight solid.
+- The result isn't a single watertight solid, for example because the lines don't touch.
 
 **Warnings, the user can continue**
 - Closed: a notch is so narrow that the blade walls on its two sides merge, losing the detail.
 - Closed: part of the shape is narrower than 3 mm, so the material may get stuck or tear.
-- Open: parts of the line are so close that their blade walls merge, or leave a gap under 3 mm where the material may get stuck.
+- Open, or several lines: parts of them are so close that their blade walls merge, or leave a gap under 3 mm where the material may get stuck.
 - The outline is smaller than 15 mm on its longest side, which often means wrong calibration.
 
 Ordinary corners and crossings don't cause the first three warnings, but corners sharper than about 30° can, since they are just as narrow near the tip.
@@ -98,4 +108,4 @@ There is no upper size limit. Bed size depends on the profile, so it is checked 
 
 ## Nested outlines
 
-Each selected outline becomes a separate cutter, even when it lies inside another. A ring-shaped piece therefore needs two cutters in v1.
+Outlines that don't touch become separate cutters, even when one lies inside another. A ring-shaped piece therefore needs two cutters in v1, or a line that connects its two edges and also cuts the ring there.

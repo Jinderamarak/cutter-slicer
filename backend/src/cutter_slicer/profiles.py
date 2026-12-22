@@ -10,7 +10,7 @@ from . import geometry
 from .db import Database
 from .drawings import NotFound, now
 from .events import EventHub
-from .geometry import Parameters
+from .geometry import Line, Parameters
 from .messages import Message, message
 from .schemas import Profile
 from .slicer import TEST_SECONDS, Slicer, SlicerError, check_fits, read_profile
@@ -105,7 +105,7 @@ class Profiles:
         profile = read_profile(data)
         self.slicer.require_version()
         square = [(0, 0), (20, 0), (20, 20), (0, 20)]
-        model = geometry.generate(square, 1, Parameters.with_overrides({}))
+        model = geometry.generate([Line(square, closed=True)], 1, Parameters.with_overrides({}))
         try:
             check_fits(model.stl, profile.bed)
             with tempfile.TemporaryDirectory() as folder:

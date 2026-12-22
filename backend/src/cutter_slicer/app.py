@@ -243,7 +243,7 @@ def preview_cutter(request: Request, body: PreviewRequest) -> Preview:
     if body.cutter_id is not None:
         model = _cutters(request).preview_cutter(body.cutter_id, overrides)
     else:
-        model = _cutters(request).preview_outline(body.drawing_id, body.outline_id, overrides)
+        model = _cutters(request).preview_outlines(body.drawing_id, body.outline_ids, overrides)
     return Preview(
         stl=base64.b64encode(model.stl).decode(),
         width_mm=model.width_mm,
@@ -260,7 +260,7 @@ def list_cutters(request: Request) -> list[Cutter]:
 @router.post("/cutters", status_code=201)
 def create_cutter(request: Request, body: CreateCutterRequest) -> Cutter:
     return _cutters(request).create(
-        body.drawing_id, body.outline_id, body.name, body.parameters.changed()
+        body.drawing_id, body.outline_ids, body.name, body.parameters.changed()
     )
 
 

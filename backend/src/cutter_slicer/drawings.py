@@ -23,6 +23,7 @@ from .schemas import Calibration, Drawing, DrawingSummary, Outline
 log = logging.getLogger(__name__)
 
 MIN_CALIBRATION_PX = 20
+JOIN_DISTANCE = 0.005  # Fraction of the image diagonal
 
 
 class NotFound(Exception):
@@ -73,6 +74,7 @@ class Drawings:
             **fields,
             calibration=json.loads(calibration) if calibration else None,
             outlines=outlines,
+            join_distance=join_distance(row),
         )
 
     def file(self, drawing_id: str, name: str) -> Path:
@@ -257,6 +259,10 @@ def read_outlines(con: sqlite3.Connection, drawing_id: str) -> list[Outline]:
     ]
 
 
+def join_distance(drawing: sqlite3.Row) -> float:
+    return JOIN_DISTANCE * math.hypot(drawing["width"], drawing["height"])
+
+
 def _replace_outlines(con: sqlite3.Connection, drawing_id: str, outlines: list[Outline]) -> None:
     con.execute("DELETE FROM outlines WHERE drawing_id = ?", (drawing_id,))
     con.executemany(
@@ -288,16 +294,16 @@ def _to_outlines(paths: list[detection.Path]) -> list[Outline]:
 
 def _without_copies(found: list[Outline], kept: list[Outline], diagonal: float) -> list[Outline]:
     """Leaves out lines that the user already has as a detected and then edited outline."""
-    lines = [_line(outline) for outline in kept if outline.origin == "detected"]
+    lines = [outline_line(outline) for outline in kept if outline.origin == "detected"]
     if not lines:
         return found
     area = unary_union([line.buffer(0.005 * diagonal) for line in lines])
     return [
         outline
         for outline in found
-        if (line := _line(outline)).intersection(area).length < 0.8 * line.length
+        if (line := outline_line(outline)).intersection(area).length < 0.8 * line.length
     ]
 
 
-def _line(outline: Outline) -> LineString:
+def outline_line(outline: Outline) -> LineString:
     return LineString(outline.points + outline.points[:1] if outline.closed else outline.points)

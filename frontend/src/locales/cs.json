@@ -71,7 +71,7 @@
     "tool": {
       "select": {
         "label": "Vybrat a upravit",
-        "hint": "Kliknutím obrys vyberte a pak táhněte jeho body. Tažením malé tečky mezi body přidáte nový bod. Více obrysů vyberete kliknutím se Shiftem, na dotykové obrazovce stačí klepnout."
+        "hint": "Kliknutím vyberete obrys se všemi čarami, které se ho dotýkají. Kliknutím s Altem vyberete jen tu jednu čáru a můžete táhnout její body. Tažením malé tečky mezi body přidáte nový bod. Více obrysů vyberete kliknutím se Shiftem, na dotykové obrazovce stačí klepnout."
       },
       "freehand": {
         "label": "Kreslit od ruky",
@@ -115,6 +115,8 @@
       "count_few": "{{count}} obrysy",
       "count_other": "{{count}} obrysů",
       "someUnusable": "Z uzavřených obrysů, které se kříží, nelze vytvořit vykrajovátka.",
+      "combined": "Tyto čáry se dotýkají, takže z nich bude jedno vykrajovátko. Jeho vnější okraj odpovídá kresbě a vnitřní břity jsou uprostřed čar.",
+      "onlyThis": "Jen tato čára",
       "make_one": "Vytvořit vykrajovátko",
       "make_few": "Vytvořit {{count}} vykrajovátka",
       "make_other": "Vytvořit {{count}} vykrajovátek",

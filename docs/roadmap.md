@@ -24,7 +24,7 @@ Milestone 1 includes the project skeleton and Docker setup. PrusaSlicer in Docke
 - Tapered or stepped blade for cleaner cuts
 - Imprint lines: open or inner lines become shorter walls that mark the material
 - Separate stamp part for details
-- Joined nested outlines, for ring-shaped pieces
+- Joined nested outlines that don't touch, for ring-shaped pieces
 - Reading profiles from a synced PrusaSlicer folder
 - Perspective correction for photos
 - Several cutters in one print

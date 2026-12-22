@@ -1,4 +1,4 @@
-"""The cutter library. A cutter's outline, scale and parameters are the source; its model is
+"""The cutter library. A cutter's lines, scale and parameters are the source; its model is
 generated from them and can be made again at any time."""
 
 import hashlib
@@ -10,13 +10,16 @@ import uuid
 from dataclasses import asdict
 from pathlib import Path
 
+import shapely
+from shapely import LineString
+
 from . import geometry
 from .db import Database
-from .drawings import NotFound, now, read_outlines, read_row
+from .drawings import NotFound, join_distance, now, outline_line, read_outlines, read_row
 from .events import EventHub
-from .geometry import CutterError, Model, Parameters
+from .geometry import CutterError, Line, Model, Parameters
 from .messages import Message
-from .schemas import Cutter, Outline
+from .schemas import Cutter, Outline, Point
 
 
 class Cutters:
@@ -58,30 +61,28 @@ class Cutters:
 
     # --- Generating ---
 
-    def preview_outline(
-        self, drawing_id: str, outline_id: str, overrides: dict[str, float]
+    def preview_outlines(
+        self, drawing_id: str, outline_ids: list[str], overrides: dict[str, float]
     ) -> Model:
-        outline, mm_per_px = self._source(drawing_id, outline_id)
-        return geometry.generate(
-            outline.points, mm_per_px, Parameters.with_overrides(overrides), outline.closed
-        )
+        lines, mm_per_px = self._source(drawing_id, outline_ids)
+        return geometry.generate(lines, mm_per_px, Parameters.with_overrides(overrides))
 
     def preview_cutter(self, cutter_id: str, overrides: dict[str, float]) -> Model:
         with self.db.connect() as con:
             row = _row(con, cutter_id)
         return _generate(row, overrides)
 
-    def _source(self, drawing_id: str, outline_id: str) -> tuple[Outline, float]:
+    def _source(self, drawing_id: str, outline_ids: list[str]) -> tuple[list[Line], float]:
         with self.db.connect() as con:
             con.execute("BEGIN")
             drawing = read_row(con, drawing_id)
-            outlines = read_outlines(con, drawing_id)
-        outline = next((o for o in outlines if o.id == outline_id), None)
-        if outline is None:
+            outlines = {o.id: o for o in read_outlines(con, drawing_id)}
+        if not outlines.keys() >= set(outline_ids):
             raise NotFound
         if drawing["mm_per_px"] is None:
             raise CutterError("drawingWithoutSize")
-        return outline, drawing["mm_per_px"]
+        chosen = [outlines[outline_id] for outline_id in outline_ids]
+        return _joined(chosen, join_distance(drawing)), drawing["mm_per_px"]
 
     def _current(self, cutter_id: str) -> sqlite3.Row:
         """The cutter's row, after making its model again if that is outdated."""
@@ -128,12 +129,10 @@ class Cutters:
     # --- Changing ---
 
     def create(
-        self, drawing_id: str, outline_id: str, name: str, overrides: dict[str, float]
+        self, drawing_id: str, outline_ids: list[str], name: str, overrides: dict[str, float]
     ) -> Cutter:
-        outline, mm_per_px = self._source(drawing_id, outline_id)
-        model = geometry.generate(
-            outline.points, mm_per_px, Parameters.with_overrides(overrides), outline.closed
-        )
+        lines, mm_per_px = self._source(drawing_id, outline_ids)
+        model = geometry.generate(lines, mm_per_px, Parameters.with_overrides(overrides))
         cutter_id = str(uuid.uuid4())
         created = now()
         try:
@@ -141,14 +140,13 @@ class Cutters:
             with self.db.transaction() as con:
                 read_row(con, drawing_id)
                 con.execute(
-                    "INSERT INTO cutters (id, name, drawing_id, points, closed, mm_per_px,"
-                    " parameters, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    "INSERT INTO cutters (id, name, drawing_id, lines, mm_per_px,"
+                    " parameters, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                     (
                         cutter_id,
                         name,
                         drawing_id,
-                        json.dumps(outline.points),
-                        outline.closed,
+                        json.dumps([line._asdict() for line in lines]),
                         mm_per_px,
                         json.dumps(overrides),
                         created,
@@ -219,10 +217,31 @@ def _row(con: sqlite3.Connection, cutter_id: str) -> sqlite3.Row:
 
 
 def _generate(row: sqlite3.Row, overrides: dict[str, float]) -> Model:
-    points = json.loads(row["points"])
-    return geometry.generate(
-        points, row["mm_per_px"], Parameters.with_overrides(overrides), bool(row["closed"])
-    )
+    lines = [Line(**line) for line in json.loads(row["lines"])]
+    return geometry.generate(lines, row["mm_per_px"], Parameters.with_overrides(overrides))
+
+
+def _joined(outlines: list[Outline], within: float) -> list[Line]:
+    """Extends open lines to the nearest other line, if one of their ends almost touches it."""
+    shapes = [outline_line(outline) for outline in outlines]
+    lines = []
+    for i, outline in enumerate(outlines):
+        points = list(outline.points)
+        others = shapes[:i] + shapes[i + 1 :]
+        if not outline.closed and others:
+            start, end = (_touching(points[side], others, within) for side in (0, -1))
+            points = start + points + end
+        lines.append(Line(points, outline.closed))
+    return lines
+
+
+def _touching(end: Point, others: list[LineString], within: float) -> list[Point]:
+    """The point to add after an end so that it touches another line, if there is one."""
+    point = shapely.Point(end)
+    nearest = min(others, key=point.distance)
+    if not 0 < point.distance(nearest) <= within:
+        return []
+    return [shapely.shortest_line(point, nearest).coords[1]]
 
 
 def _model_key(overrides: dict[str, float]) -> str:

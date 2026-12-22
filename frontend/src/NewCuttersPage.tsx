@@ -12,17 +12,17 @@ import {
 } from "./parameters";
 
 interface Draft {
-  outline: string;
+  outlines: string[];
   name: string;
   error: string | null;
 }
 
-/** Turns the chosen outlines of a drawing into cutters, one each. */
-export function NewCuttersPage(props: { drawingId: string; outlineIds: string[] }) {
+/** Turns the chosen shapes of a drawing into cutters, one each. A shape is a list of outlines. */
+export function NewCuttersPage(props: { drawingId: string; shapes: string[][] }) {
   const { t } = useTranslation();
-  const { drawingId, outlineIds } = props;
+  const { drawingId, shapes } = props;
   const [drafts, setDrafts] = useState<Draft[] | null>(null);
-  const [activeId, setActiveId] = useState(outlineIds[0]);
+  const [chosen, setChosen] = useState(shapes[0]);
   const [texts, setTexts] = useState<ParameterTexts>({});
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -32,10 +32,12 @@ export function NewCuttersPage(props: { drawingId: string; outlineIds: string[] 
     api.getDrawing(drawingId).then(
       (drawing) =>
         setDrafts(
-          outlineIds
-            .filter((id) => drawing.outlines.some((outline) => outline.id === id))
-            .map((outline, i, all) => ({
-              outline,
+          shapes
+            .filter((ids) =>
+              ids.every((id) => drawing.outlines.some((outline) => outline.id === id)),
+            )
+            .map((outlines, i, all) => ({
+              outlines,
               name: all.length > 1 ? `${drawing.name} ${i + 1}` : drawing.name,
               error: null,
             })),
@@ -45,13 +47,13 @@ export function NewCuttersPage(props: { drawingId: string; outlineIds: string[] 
     // The page is made anew for other outlines
   }, []);
 
-  const active = drafts?.find((draft) => draft.outline === activeId) ?? drafts?.[0];
+  const active = drafts?.find((draft) => draft.outlines === chosen) ?? drafts?.[0];
   const overrides = useMemo(
     () => (defaults ? parseParameters(texts, defaults) : null),
     [defaults, texts],
   );
   const { preview, error: previewError, loading } = usePreview(
-    active ? { drawing_id: drawingId, outline_id: active.outline } : null,
+    active ? { drawing_id: drawingId, outline_ids: active.outlines } : null,
     overrides,
   );
 
@@ -67,7 +69,7 @@ export function NewCuttersPage(props: { drawingId: string; outlineIds: string[] 
       try {
         const cutter = await api.createCutter({
           drawing_id: drawingId,
-          outline_id: draft.outline,
+          outline_ids: draft.outlines,
           name: draft.name.trim(),
           parameters: overrides,
         });
@@ -115,10 +117,10 @@ export function NewCuttersPage(props: { drawingId: string; outlineIds: string[] 
               <h2>{t("newCutters.list")}</h2>
               <ul className="drafts">
                 {drafts.map((draft) => (
-                  <li key={draft.outline}>
+                  <li key={draft.outlines.join()}>
                     <button
                       aria-pressed={draft === active}
-                      onClick={() => setActiveId(draft.outline)}
+                      onClick={() => setChosen(draft.outlines)}
                     >
                       {draft.name || t("newCutters.noName")}
                     </button>
